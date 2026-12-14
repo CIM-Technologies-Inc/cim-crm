@@ -181,11 +181,14 @@ RLS is enabled on every table. There is no `anon` access. Policies require `curr
 | Table | SELECT | INSERT / UPDATE / DELETE (clients) |
 |---|---|---|
 | `profiles` | own row (always); all rows with `users.view` | none (RPC / trigger only) |
-| `roles`, `permissions`, `role_permissions` | `roles.view`; own permissions via `my_permissions()` | none (migrations only, M1A) |
+| `roles` | `roles.view` or `users.view` (the user list shows role names); the caller's own current role | none (migrations only, M1A) |
+| `permissions`, `role_permissions` | `roles.view`; own permission keys via `my_permissions()` | none (migrations only, M1A) |
 | `user_roles` | own rows; all with `users.view` or `roles.view` | none (RPC / trigger only) |
 | `audit_logs` | `audit_logs.view` | none; immutability trigger |
 
-Service-role (server-only) access is used **only** for Auth Admin API calls: `createUser`, `updateUserById` (temporary password, ban/unban) and reading `last_sign_in_at`. It is never used for ordinary table reads or writes.
+Service-role (server-only) access is used **only** for Auth Admin API calls: `createUser`, `updateUserById` (temporary password, ban/unban) and reading `last_sign_in_at`. It is never used for ordinary table reads or writes. **Migration 7 revokes all table privileges from `service_role`**, so the database enforces this in every environment, whatever the project's default grants (the test project grants none by default; older projects grant all).
+
+The last-administrator rule (`assert_admin_remains`) counts every **active** user whose current, active role grants `roles.assign`, including one who has not yet changed a temporary password, so a newly created Administrator can take over.
 
 ---
 

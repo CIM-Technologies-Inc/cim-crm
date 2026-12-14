@@ -17,7 +17,7 @@ Each step is one timestamped migration file, small enough to review on its own.
 | 4 | `m1a_user_roles` | `user_roles` + partial unique index, RLS enabled | 2, 3 |
 | 5 | `m1a_audit_logs` | `audit_logs`, immutability triggers (UPDATE, DELETE, TRUNCATE), revoked privileges, `private.write_audit()`, `log_audit_event()` | 2 |
 | 6 | `m1a_authorization_functions` | `current_user_can_act()`, `has_permission()`, `user_has_permission()`, `my_permissions()`, `assert_admin_remains()`, `temporary_password_lifetime()`, `temporary_password_expired()`, `my_account_state()` | 2–4 |
-| 7 | `m1a_rls_policies` | All SELECT policies (data dictionary §9) | 6 |
+| 7 | `m1a_rls_policies` | All SELECT policies (data dictionary §9); revoke all table privileges from `service_role` | 6 |
 | 8 | `m1a_auth_triggers_and_hook` | `handle_auth_user_created()` / `handle_auth_user_updated()` on `auth.users`; `custom_access_token_hook()` with its grants to `supabase_auth_admin`. **Turning the hook on is configuration, not SQL:** the dashboard (Auth › Hooks) for the test and live projects (and `supabase/config.jsonc` if a local stack is ever used). It goes on the deployment checklist | 2, 4, 5, 6 |
 | 9 | `m1a_admin_rpcs` | Role assignment, deactivate/reactivate, profile update, temporary-password reset marker + grants | 5–7 |
 | 10 | `m1a_seed_roles_permissions` | Six roles, seven permissions, Administrator grants. **Reference data, so it goes in a migration, not `seed.sql`**: it must exist in every environment, including live | 3 |
