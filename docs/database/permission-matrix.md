@@ -49,7 +49,7 @@
 | A user cannot grant themselves permissions | Kickoff §6.2 | No client write access to `role_permissions`/`user_roles` |
 | The last active Administrator cannot be removed or deactivated | Kickoff §6.2 | `assert_admin_remains()`: at least one active user still holds `roles.assign` (ERD D5, **OD-13**) |
 | System roles and their permissions are read-only | Kickoff §6.2 | No screen or RPC edits `role_permissions`; migration only (OD-2) |
-| Only authorised administrators create users or reset temporary passwords | Kickoff §6.3 | Server `can()` check **and** re-check in the `auth.users` insert trigger / `begin_temporary_password_reset` |
+| Only authorised administrators create users or reset temporary passwords | Kickoff §6.3 | Server `can()` check **and** re-check in the `auth.users` provisioning trigger / `begin_temporary_password_reset` |
 | A user cannot clear their own `must_change_password` | Kickoff §6.3 | No client `UPDATE` on `profiles`; only a real password change in Auth clears it (ERD D8) |
 | A user with a temporary password cannot use the system | Kickoff §7.1, §9 | `current_user_can_act()` in every policy/RPC + proxy redirect |
 | Deactivated users cannot sign in or use anything | Kickoff §9 | Auth ban + `current_user_can_act()` |

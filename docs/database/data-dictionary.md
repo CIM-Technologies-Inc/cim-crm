@@ -20,7 +20,7 @@ MOMS never writes these columns with SQL. It changes them through the Supabase A
 | `id` | Identity; equals `profiles.id` |
 | `email` | Sign-in email; copied to `profiles.email` by trigger. Created with the email already confirmed |
 | `encrypted_password` | **Never read or copied.** The update trigger only checks whether it changed (`IS DISTINCT FROM`), to maintain `must_change_password` |
-| `raw_app_meta_data -> 'moms_provisioning'` | `{actor_id, display_name, role_id, request_id}` set by the server's `createUser` call. Read **once** by the insert trigger. Users cannot write `app_metadata` |
+| `raw_app_meta_data -> 'moms_provisioning'` | `{actor_id, display_name, role_id, request_id}` set by the server's `createUser` call. Read **once**, by the before-update trigger that sets the account up (ERD D6), then removed. Users cannot write `app_metadata` |
 | `last_sign_in_at` | Optional "last sign-in" column in User Management, read by a server-side function only |
 | `banned_until` | Set through the Admin API on deactivation (cleared on reactivation), so Auth itself refuses sign-in and token refresh |
 
@@ -131,7 +131,7 @@ Immutability: ERD D11. **Never stored:** passwords (temporary or own), tokens, r
 
 | `action` | Actor | Recorded when | Written by | `changes` / `metadata` |
 |---|---|---|---|---|
-| `user.created` | user | Administrator created the account | `auth.users` insert trigger (atomic with creation) | role, display name, status. **No password** |
+| `user.created` | user | Administrator created the account | `auth.users` provisioning trigger (atomic with creation) | role, display name, status. **No password** |
 | `user.temporary_password_reset` | user | Administrator set a new temporary password | `auth.users` update trigger | `must_change_password` false → true |
 | `user.password_changed` | user | User set their own password: the first change from a temporary password **or** a forgot-password reset | `auth.users` update trigger | `metadata.was_temporary` (true = "first password change completed") |
 | `user.profile_updated` | user | Display name changed | RPC | display name from/to |
@@ -140,7 +140,7 @@ Immutability: ERD D11. **Never stored:** passwords (temporary or own), tokens, r
 | `user.email_changed` | system | Auth email changed (OD-15) | `auth.users` update trigger | **no email values**, only the fact |
 | `auth.signed_in` / `auth.signed_out` | user | Sign-in / sign-out | server action → `log_audit_event()` | (none) |
 | `auth.session_expired` | user | Idle timeout reached and detected by the server, recorded with the user's own session just before it is ended | proxy → `log_audit_event()` | (none) |
-| `auth.temporary_password_expired` | system | A password sign-in was refused because the temporary password had expired (ERD D16) | custom access token hook | `metadata.expired_at`. Not repeated for token refreshes |
+| ~~`auth.temporary_password_expired`~~ | (none) | **Not recorded in `audit_logs`** (changed 2026-12-14). The hook refuses the session, but Supabase Auth may roll back the hook's transaction, so a row written there could be lost. Refused sign-ins are kept in Supabase Auth's own logs (OD-14). The sign-in page shows the expired message | (none) | (none) |
 | `auth.password_reset_requested` | system | Reset email sent to an **eligible** account (nothing is logged for unknown emails). The server checks the account is active before asking Supabase to send the email | `auth.users` update trigger, when Supabase Auth records that a recovery email was sent (`recovery_sent_at` changes; **verified in Slice B tests**) | (none). No anonymous client access to the change history is needed |
 | `auth.password_reset_completed` | user | Reset completed through the "Set new password" page | server action → `log_audit_event()` | (none). Adds context to the `user.password_changed` row the trigger already wrote |
 
@@ -154,21 +154,23 @@ Password events written by the trigger cannot be skipped. A user who changes the
 |---|---|---|
 | `current_user_can_act()` | definer, stable | `auth.uid()` profile is `active` **and** `must_change_password = false` |
 | `has_permission(p_key text)` | definer, stable | `current_user_can_act()` + current, active role grants `p_key`. Used by RLS and RPCs |
-| `user_has_permission(p_user uuid, p_key text)` | definer, stable, **not granted to clients** | Same check for a given user; used by the insert trigger to re-check the creating actor |
+| `user_has_permission(p_user uuid, p_key text)` | definer, stable, **not granted to clients** | Same check for a given user; used by the provisioning trigger to re-check the creating actor |
 | `my_permissions()` | definer, stable | Caller's permission keys, for showing or hiding UI (not a security boundary) |
 | `temporary_password_lifetime()` | invoker, stable | **The single source of the temporary-password lifetime**: `interval '24 hours'` now (OD-12). When the Settings module exists, only this function's body changes, to read the Settings table |
 | `temporary_password_expired(p_user uuid)` | definer, stable, **not granted to clients** | True when the user still has a temporary password and it is older than the lifetime. Used by the hook and `my_account_state()` |
 | `my_account_state()` | definer, stable | The caller's own `status`, `must_change_password` and temporary-password-expired flag. Used by proxy to route to "Set your password" or end the session. Works without `current_user_can_act()`, like reading one's own profile |
-| `custom_access_token_hook(event jsonb)` | definer, **granted to `supabase_auth_admin` only** | Supabase Auth hook (ERD D16). Returns an error, so no session is issued, when the temporary password has expired and `authentication_method` is `password` or `token_refresh`. Allows `recovery`. Writes `auth.temporary_password_expired` on password sign-ins. Turned on in the dashboard (Auth › Hooks) for the test and live projects, and in `supabase/config.jsonc` if a local stack is ever used (documented) |
+| `custom_access_token_hook(event jsonb)` | definer, **granted to `supabase_auth_admin` only** | Supabase Auth hook (ERD D16). Returns an error, so no session is issued, when: the account has **no profile**; the profile is **deactivated** (in addition to the Auth ban); or the temporary password has **expired** and `authentication_method` is `password` or `token_refresh`. Allows `recovery`. Writes nothing. Turned on in the dashboard (Authentication › Hooks) for the test and live projects (deployment checklist) |
 | `assign_user_role(user_id, role_id, request_id)` | definer | `roles.assign`; no self-change; active target role; last-administrator rule; revoke + insert; audit |
 | `deactivate_user(…)` / `reactivate_user(…)` | definer | `users.deactivate`; no self-deactivation (OD-16); last-administrator rule; audit |
 | `update_user_profile(user_id, display_name, request_id)` | definer | `users.update`; audit |
 | `begin_temporary_password_reset(user_id, request_id)` / `cancel_temporary_password_reset(user_id)` | definer | `users.update` (OD-25); target active; not self (OD-26); set / clear the pending marker |
 | `log_audit_event(p_action, p_request_id)` | definer, **granted to `authenticated` only** | The only client-reachable path into `audit_logs`. A signed-in user records one of four events about **themselves**: `auth.signed_in`, `auth.signed_out`, `auth.session_expired`, `auth.password_reset_completed`. No summary, changes or metadata are accepted from the client |
 | `private.write_audit(…)` | invoker, **not granted to clients** | Internal writer for `audit_logs`, used by triggers and admin RPCs |
+| `private.require_permission(p_key)` | invoker, not granted to clients | Shared guard for the admin RPCs: returns the caller's id or raises |
 | `assert_admin_remains()` | definer | Last-administrator rule (ERD D5), with an advisory lock so two simultaneous changes cannot both pass |
-| `handle_auth_user_created()` | trigger, `auth.users` insert | ERD D6/D7: validate provisioning data; create profile (`temp_password_set_at = now()`), role and `user.created` audit |
-| `handle_auth_user_updated()` | trigger, `auth.users` update | ERD D8: email sync. Own password change → clear the flag and `temp_password_set_at`, set `password_changed_at`, audit. Administrator reset → set the flag and a new `temp_password_set_at`, audit. Recovery email sent → `auth.password_reset_requested` |
+| `private.handle_auth_user_provisioning()` | trigger, `auth.users` **before update**, only when `moms_provisioning` is present | ERD D6/D7 (migration 12): refuse if the account already has a profile; validate the provisioning data (`role_id` or `role_key`; actor holds `users.create`, or bootstrap while `profiles` is empty with a role that grants `roles.assign`; role active); **remove `moms_provisioning` from `app_metadata`** so it never appears in tokens; create the profile (`temp_password_set_at = now()`), the role assignment and the `user.created` audit row |
+| `private.require_auth_user_profile()` | **deferred constraint** trigger, `auth.users` after insert, runs at commit | ERD D6/D7: refuse the whole creation if the new account has no profile by commit (public sign-up, invites, social sign-in) |
+| `private.handle_auth_user_updated()` | trigger, `auth.users` update | ERD D8: email sync. Own password change → clear the flag and `temp_password_set_at`, set `password_changed_at`, audit. Administrator reset → set the flag and a new `temp_password_set_at`, audit. Recovery email sent → `auth.password_reset_requested` |
 
 All functions set `search_path = ''` and use schema-qualified names. `EXECUTE` is revoked from `public`/`anon` and granted only where needed.
 

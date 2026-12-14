@@ -21,6 +21,8 @@ Each step is one timestamped migration file, small enough to review on its own.
 | 8 | `m1a_auth_triggers_and_hook` | `handle_auth_user_created()` / `handle_auth_user_updated()` on `auth.users`; `custom_access_token_hook()` with its grants to `supabase_auth_admin`. **Turning the hook on is configuration, not SQL:** the dashboard (Auth › Hooks) for the test and live projects (and `supabase/config.jsonc` if a local stack is ever used). It goes on the deployment checklist | 2, 4, 5, 6 |
 | 9 | `m1a_admin_rpcs` | Role assignment, deactivate/reactivate, profile update, temporary-password reset marker + grants | 5–7 |
 | 10 | `m1a_seed_roles_permissions` | Six roles, seven permissions, Administrator grants. **Reference data, so it goes in a migration, not `seed.sql`**: it must exist in every environment, including live | 3 |
+| 11 | `m1a_provisioning_role_key` | **Forward fix to 8:** account creation also accepts `role_key` instead of `role_id`, because the bootstrap script (secret key, no table access) cannot look up role ids | 8, 10 |
+| 12 | `m1a_provisioning_on_update` | **Forward fix to 8 and 11:** Supabase Auth inserts a new user first and adds `app_metadata` in a following update, so the insert-time triggers refused every account. Setup moves to a before-update trigger; a deferred constraint trigger refuses, at commit, any account left without a profile. The insert-time functions are dropped (ERD D6) | 8, 11 |
 
 ## 2. Seed strategy
 
@@ -28,7 +30,7 @@ Each step is one timestamped migration file, small enough to review on its own.
 |---|---|---|
 | Roles, permissions, `role_permissions` | Migration 10 (idempotent `INSERT … ON CONFLICT (key) DO NOTHING`) | All |
 | Test users, one per role (fake names on a reserved test domain such as `example.test`) | Script in `supabase/seed/` (kickoff §3.1) using the Auth Admin API, so the triggers run exactly as in production | Local / test only, **never live** |
-| First (bootstrap) Administrator | A documented one-off server script in `supabase/seed/` (`createUser` with provisioning data and no actor). The insert trigger accepts a missing actor **only while `profiles` is empty**. The bootstrap admin must change the temporary password at first sign-in like everyone else, **within 24 hours** (OD-12). If it expires, use Forgot password: the script cannot run again once `profiles` has a row | Each environment once |
+| First (bootstrap) Administrator | `pnpm bootstrap:admin` (`supabase/seed/bootstrap-admin.mjs`): asks for the email and display name in the terminal, generates a 16-character temporary password, creates the account with `role_key: administrator`, and shows the password once (`createUser` with provisioning data and no actor). The provisioning trigger accepts a missing actor **only while `profiles` is empty**. The bootstrap admin must change the temporary password at first sign-in like everyone else, **within 24 hours** (OD-12). If it expires, use Forgot password: the script cannot run again once `profiles` has a row | Each environment once |
 
 **Changing the matrix later:** a migration inserting or deleting `role_permissions` rows. **Adding a role or permission** (e.g. `campaigns.view` when Campaigns is built): a migration inserting rows. **Retiring a role:** a migration setting `is_active = false`, which fails if users still hold it.
 

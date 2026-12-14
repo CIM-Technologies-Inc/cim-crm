@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "pnpm lint && pnpm typecheck && pnpm format:check"
+    "check": "pnpm lint && pnpm typecheck && pnpm format:check",
+    "bootstrap:admin": "node --env-file=.env.local supabase/seed/bootstrap-admin.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
