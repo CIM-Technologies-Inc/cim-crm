@@ -112,7 +112,7 @@ export const MODULES = [
 |---|---|
 | **Navigation** | Built from `MODULES`: grouped in `MODULE_GROUPS` order, with entries in file order. An entry is shown when `permission` is `null` or the user holds it (from `my_permissions()`). A group with no visible entries is hidden. Placeholder entries show a "Coming soon" text badge (not colour alone, kickoff §8.3). The navigation collapses on small screens |
 | **Placeholder routes** | One catch-all route, `(app)/[...slug]`, looks up the requested path in the registry. A `coming_soon` entry renders the placeholder page: label, description and "Coming soon" badge, and nothing else. An unknown path returns "Page not found". Built pages (`/home`, `/admin/users`, …) are real routes and take precedence |
-| **Access** | Every page, placeholder or built, needs a signed-in, active user who has changed their password (middleware, kickoff §8.3). Built admin pages also check `can()` on the server. **Hiding a navigation item is not authorization** (kickoff §6.1). Placeholder pages read no data and call no server actions |
+| **Access** | Every page, placeholder or built, needs a signed-in, active user who has changed their password (proxy, kickoff §8.3). Built admin pages also check `can()` on the server. **Hiding a navigation item is not authorization** (kickoff §6.1). Placeholder pages read no data and call no server actions |
 | **Hiding a module** | Remove its entry, or move it out of the list. No `hidden` field is added (kickoff §8.2 defines the fields) |
 | **When a module is built** | Its status changes to `available`; its `permission` becomes the module's new key (for example `campaigns.view`, seeded by a migration); and a real route replaces the catch-all for that path |
 

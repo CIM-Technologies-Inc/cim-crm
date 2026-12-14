@@ -51,9 +51,9 @@
 | System roles and their permissions are read-only | Kickoff §6.2 | No screen or RPC edits `role_permissions`; migration only (OD-2) |
 | Only authorised administrators create users or reset temporary passwords | Kickoff §6.3 | Server `can()` check **and** re-check in the `auth.users` insert trigger / `begin_temporary_password_reset` |
 | A user cannot clear their own `must_change_password` | Kickoff §6.3 | No client `UPDATE` on `profiles`; only a real password change in Auth clears it (ERD D8) |
-| A user with a temporary password cannot use the system | Kickoff §7.1, §9 | `current_user_can_act()` in every policy/RPC + middleware redirect |
+| A user with a temporary password cannot use the system | Kickoff §7.1, §9 | `current_user_can_act()` in every policy/RPC + proxy redirect |
 | Deactivated users cannot sign in or use anything | Kickoff §9 | Auth ban + `current_user_can_act()` |
-| A temporary password left unchanged for 24 hours can no longer be used; Forgot password still works | **Decided** 2026-12-14 (OD-12) | Custom access token hook refuses the session; middleware ends open sessions (ERD D16). The Administrator issues a new temporary password |
+| A temporary password left unchanged for 24 hours can no longer be used; Forgot password still works | **Decided** 2026-12-14 (OD-12) | Custom access token hook refuses the session; proxy ends open sessions (ERD D16). The Administrator issues a new temporary password |
 | A user cannot deactivate themselves | **Proposed** (OD-16) | `deactivate_user` rejects self |
 | An Administrator cannot reset their own temporary password (uses Forgot password instead) | **Proposed** (OD-26) | `begin_temporary_password_reset` rejects self |
 | A retired role cannot be newly assigned and grants nothing | **Proposed** | `has_permission` ignores inactive roles; RPCs reject them |

@@ -33,7 +33,7 @@
 | OD-30 | Is the module list and grouping in kickoff §8.2 confirmed? | Interim (accepted) 2026-12-14 | Used as written, in [module-registry.md](../architecture/module-registry.md). Changing it means editing one file | (none) |
 
 **Note A (OD-6).** Supabase Auth's inactivity timeout needs the **Pro plan or above** ([docs](https://supabase.com/docs/guides/auth/sessions)). It counts time since the session was last **refreshed**, and supabase-js refreshes automatically while a tab is open. So that setting alone never signs out an idle user who has a tab open.
-- **Our server-side check:** an HttpOnly cookie records the last real user request. Next.js middleware signs the user out on the server after 8 hours with no activity. This works on any plan and is the main control in both environments.
+- **Our server-side check:** an HttpOnly cookie records the last real user request. The Next.js proxy (`src/proxy.ts`, called middleware before Next.js 16) signs the user out on the server after 8 hours with no activity. This works on any plan and is the main control in both environments.
 - **Live:** Supabase's own 8-hour timeout is added on Pro as a second layer.
 
 **Note B (OD-10, backups while there is no paid backup plan).**
@@ -89,8 +89,8 @@ The Settings screen is not built now (kickoff §4.2). Each value below lives in 
 
 | Value | Now | Kept in | Later |
 |---|---|---|---|
-| Idle sign-out | 8 hours | `src/config/session.ts` (`IDLE_TIMEOUT_HOURS`), the single value used by middleware | Settings: session idle timeout |
-| Temporary password lifetime | 24 hours | Database function `temporary_password_lifetime()`, the single value used by the sign-in hook, middleware and User Management (ERD D16) | Settings: the function reads the Settings table instead; no other change |
+| Idle sign-out | 8 hours | `src/config/session.ts` (`IDLE_TIMEOUT_HOURS`), the single value used by proxy | Settings: session idle timeout |
+| Temporary password lifetime | 24 hours | Database function `temporary_password_lifetime()`, the single value used by the sign-in hook, proxy and User Management (ERD D16) | Settings: the function reads the Settings table instead; no other change |
 
 ## E. Closed
 

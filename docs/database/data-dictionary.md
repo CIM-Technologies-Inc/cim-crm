@@ -139,7 +139,7 @@ Immutability: ERD D11. **Never stored:** passwords (temporary or own), tokens, r
 | `user.role_changed` | user | Role changed | RPC | role key from/to |
 | `user.email_changed` | system | Auth email changed (OD-15) | `auth.users` update trigger | **no email values**, only the fact |
 | `auth.signed_in` / `auth.signed_out` | user | Sign-in / sign-out | server action → `log_audit_event()` | (none) |
-| `auth.session_expired` | system | Idle timeout reached and detected by the server | middleware → `log_audit_event()` | (none) |
+| `auth.session_expired` | system | Idle timeout reached and detected by the server | proxy → `log_audit_event()` | (none) |
 | `auth.temporary_password_expired` | system | A password sign-in was refused because the temporary password had expired (ERD D16) | custom access token hook | `metadata.expired_at`. Not repeated for token refreshes |
 | `auth.password_reset_requested` | anonymous | Reset email sent to an **eligible** account (nothing is logged for unknown emails) | server action → `log_audit_event()` | (none) |
 | `auth.password_reset_completed` | user | Reset completed through the "Set new password" page | server action → `log_audit_event()` | (none). Adds context to the `user.password_changed` row the trigger already wrote |
@@ -158,7 +158,7 @@ Password events written by the trigger cannot be skipped. A user who changes the
 | `my_permissions()` | definer, stable | Caller's permission keys, for showing or hiding UI (not a security boundary) |
 | `temporary_password_lifetime()` | invoker, stable | **The single source of the temporary-password lifetime**: `interval '24 hours'` now (OD-12). When the Settings module exists, only this function's body changes, to read the Settings table |
 | `temporary_password_expired(p_user uuid)` | definer, stable, **not granted to clients** | True when the user still has a temporary password and it is older than the lifetime. Used by the hook and `my_account_state()` |
-| `my_account_state()` | definer, stable | The caller's own `status`, `must_change_password` and temporary-password-expired flag. Used by middleware to route to "Set your password" or end the session. Works without `current_user_can_act()`, like reading one's own profile |
+| `my_account_state()` | definer, stable | The caller's own `status`, `must_change_password` and temporary-password-expired flag. Used by proxy to route to "Set your password" or end the session. Works without `current_user_can_act()`, like reading one's own profile |
 | `custom_access_token_hook(event jsonb)` | definer, **granted to `supabase_auth_admin` only** | Supabase Auth hook (ERD D16). Returns an error, so no session is issued, when the temporary password has expired and `authentication_method` is `password` or `token_refresh`. Allows `recovery`. Writes `auth.temporary_password_expired` on password sign-ins. Turned on in the dashboard (Auth › Hooks) for the test and live projects, and in `supabase/config.jsonc` if a local stack is ever used (documented) |
 | `assign_user_role(user_id, role_id, request_id)` | definer | `roles.assign`; no self-change; active target role; last-administrator rule; revoke + insert; audit |
 | `deactivate_user(…)` / `reactivate_user(…)` | definer | `users.deactivate`; no self-deactivation (OD-16); last-administrator rule; audit |
