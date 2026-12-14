@@ -59,6 +59,7 @@
 | OD-24 | Source control: which GitHub organisation and repository, and which work-item key for commits? | Interim (accepted) 2026-12-14 | **Local git repository for now** (branch `main`). The GitHub remote and the work-item key are added when the repository is created. Nothing is pushed until then |
 | OD-25 | Which permission allows **Reset temporary password**? | Interim (accepted) | `users.update` |
 | OD-26 | Can an Administrator reset their **own** temporary password from User Management? | Interim (accepted) | No; use Forgot password |
+| OD-44 | Develop with a local Supabase (needs Docker Desktop) or directly against the test project? | **Decided** 2026-12-14 (team) | **Against the test project, no Docker.** Docker is a developer-laptop tool only and never part of the deployed system (Vercel + Supabase). Migrations are applied to the test project with the Supabase CLI and fixed forward. The database password stays out of `.env.local` and is typed only when the CLI asks. Docker can be added later if needed |
 
 ## C. Questions from the whole-system draft ERD (kickoff §12 item 14) and the module registry
 
