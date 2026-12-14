@@ -139,9 +139,9 @@ Immutability: ERD D11. **Never stored:** passwords (temporary or own), tokens, r
 | `user.role_changed` | user | Role changed | RPC | role key from/to |
 | `user.email_changed` | system | Auth email changed (OD-15) | `auth.users` update trigger | **no email values**, only the fact |
 | `auth.signed_in` / `auth.signed_out` | user | Sign-in / sign-out | server action → `log_audit_event()` | (none) |
-| `auth.session_expired` | system | Idle timeout reached and detected by the server | proxy → `log_audit_event()` | (none) |
+| `auth.session_expired` | user | Idle timeout reached and detected by the server, recorded with the user's own session just before it is ended | proxy → `log_audit_event()` | (none) |
 | `auth.temporary_password_expired` | system | A password sign-in was refused because the temporary password had expired (ERD D16) | custom access token hook | `metadata.expired_at`. Not repeated for token refreshes |
-| `auth.password_reset_requested` | anonymous | Reset email sent to an **eligible** account (nothing is logged for unknown emails) | server action → `log_audit_event()` | (none) |
+| `auth.password_reset_requested` | system | Reset email sent to an **eligible** account (nothing is logged for unknown emails). The server checks the account is active before asking Supabase to send the email | `auth.users` update trigger, when Supabase Auth records that a recovery email was sent (`recovery_sent_at` changes; **verified in Slice B tests**) | (none). No anonymous client access to the change history is needed |
 | `auth.password_reset_completed` | user | Reset completed through the "Set new password" page | server action → `log_audit_event()` | (none). Adds context to the `user.password_changed` row the trigger already wrote |
 
 Password events written by the trigger cannot be skipped. A user who changes their password directly through the Auth API, outside our pages, is still recorded and still has the flag cleared. Failed sign-ins are not copied into `audit_logs`; Supabase Auth keeps its own logs (OD-14).
@@ -164,12 +164,15 @@ Password events written by the trigger cannot be skipped. A user who changes the
 | `deactivate_user(…)` / `reactivate_user(…)` | definer | `users.deactivate`; no self-deactivation (OD-16); last-administrator rule; audit |
 | `update_user_profile(user_id, display_name, request_id)` | definer | `users.update`; audit |
 | `begin_temporary_password_reset(user_id, request_id)` / `cancel_temporary_password_reset(user_id)` | definer | `users.update` (OD-25); target active; not self (OD-26); set / clear the pending marker |
-| `log_audit_event(…)` | definer | The only client-reachable path into `audit_logs`; allow-listed `auth.*` actions only |
+| `log_audit_event(p_action, p_request_id)` | definer, **granted to `authenticated` only** | The only client-reachable path into `audit_logs`. A signed-in user records one of four events about **themselves**: `auth.signed_in`, `auth.signed_out`, `auth.session_expired`, `auth.password_reset_completed`. No summary, changes or metadata are accepted from the client |
+| `private.write_audit(…)` | invoker, **not granted to clients** | Internal writer for `audit_logs`, used by triggers and admin RPCs |
 | `assert_admin_remains()` | definer | Last-administrator rule (ERD D5), with an advisory lock so two simultaneous changes cannot both pass |
 | `handle_auth_user_created()` | trigger, `auth.users` insert | ERD D6/D7: validate provisioning data; create profile (`temp_password_set_at = now()`), role and `user.created` audit |
-| `handle_auth_user_updated()` | trigger, `auth.users` update | ERD D8: email sync. Own password change → clear the flag and `temp_password_set_at`, set `password_changed_at`, audit. Administrator reset → set the flag and a new `temp_password_set_at`, audit |
+| `handle_auth_user_updated()` | trigger, `auth.users` update | ERD D8: email sync. Own password change → clear the flag and `temp_password_set_at`, set `password_changed_at`, audit. Administrator reset → set the flag and a new `temp_password_set_at`, audit. Recovery email sent → `auth.password_reset_requested` |
 
-All `SECURITY DEFINER` functions set `search_path = ''` and use schema-qualified names. `EXECUTE` is revoked from `public`/`anon` and granted only where needed.
+All functions set `search_path = ''` and use schema-qualified names. `EXECUTE` is revoked from `public`/`anon` and granted only where needed.
+
+**Schemas.** Functions that clients never call directly live in the **`private`** schema, which the Supabase Data API does not expose and client roles cannot use: `set_updated_at`, `prevent_audit_log_change`, `write_audit`, `user_has_permission`, `assert_admin_remains`, `temporary_password_lifetime`, `temporary_password_expired`, and the `auth.users` trigger functions. Functions that clients or RLS policies call stay in `public`. Supabase grants `EXECUTE` on new `public` functions and `ALL` on new `public` tables to client roles by default, so every migration revokes them explicitly.
 
 ## 9. Row Level Security summary
 

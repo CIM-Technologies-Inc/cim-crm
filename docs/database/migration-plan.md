@@ -11,11 +11,11 @@ Each step is one timestamped migration file, small enough to review on its own.
 
 | # | Migration | Contents | Depends on |
 |---|---|---|---|
-| 1 | `m1a_extensions_and_helpers` | `set_updated_at()` trigger function | (none) |
+| 1 | `m1a_extensions_and_helpers` | `private` schema (not exposed by the Data API); `private.set_updated_at()` trigger function | (none) |
 | 2 | `m1a_profiles` | `profiles` table, constraints, indexes, RLS enabled (no policies yet = deny all) | 1 |
 | 3 | `m1a_roles_permissions` | `roles`, `permissions`, `role_permissions`, RLS enabled | 1 |
 | 4 | `m1a_user_roles` | `user_roles` + partial unique index, RLS enabled | 2, 3 |
-| 5 | `m1a_audit_logs` | `audit_logs`, immutability trigger, revoked privileges, `log_audit_event()` | 2 |
+| 5 | `m1a_audit_logs` | `audit_logs`, immutability triggers (UPDATE, DELETE, TRUNCATE), revoked privileges, `private.write_audit()`, `log_audit_event()` | 2 |
 | 6 | `m1a_authorization_functions` | `current_user_can_act()`, `has_permission()`, `user_has_permission()`, `my_permissions()`, `assert_admin_remains()`, `temporary_password_lifetime()`, `temporary_password_expired()`, `my_account_state()` | 2–4 |
 | 7 | `m1a_rls_policies` | All SELECT policies (data dictionary §9) | 6 |
 | 8 | `m1a_auth_triggers_and_hook` | `handle_auth_user_created()` / `handle_auth_user_updated()` on `auth.users`; `custom_access_token_hook()` with its grants to `supabase_auth_admin`. **Turning the hook on is configuration, not SQL:** the dashboard (Auth › Hooks) for the test and live projects (and `supabase/config.jsonc` if a local stack is ever used). It goes on the deployment checklist | 2, 4, 5, 6 |
@@ -41,7 +41,7 @@ Each step is one timestamped migration file, small enough to review on its own.
 
 ## 4. Deployment order (per environment)
 
-1. Apply migrations (`supabase db push`) → 2. confirm the custom access token hook is turned on → 3. run policy tests (test environment) → 4. deploy the Next.js app on Vercel → 5. smoke test sign-in and the forced password change. The database goes first; each migration must stay compatible with the app version already running.
+1. Apply migrations (`pnpm exec supabase db push --remote`; CLI 3.x targets a local stack unless `--remote` is given) → 2. confirm the custom access token hook is turned on → 3. run policy tests (test environment) → 4. deploy the Next.js app on Vercel → 5. smoke test sign-in and the forced password change. The database goes first; each migration must stay compatible with the app version already running.
 
 ## 5. How future modules add their own migrations
 
