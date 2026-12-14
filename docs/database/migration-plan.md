@@ -1,0 +1,58 @@
+# M1A Migration Plan (DRAFT, for review)
+
+| | |
+|---|---|
+| Status | **Draft v3 (2026-12-14).** Nothing is applied until the ERDs, permission matrix and module registry are approved. v3: seed scripts in `supabase/seed/`; §5 explains how future modules add their own migrations (kickoff §5.4) |
+| Tooling | Supabase CLI migrations in `supabase/migrations/` are the single source of truth. No dashboard-only schema changes (kickoff §5) |
+
+## 1. Migration order
+
+Each step is one timestamped migration file, small enough to review on its own.
+
+| # | Migration | Contents | Depends on |
+|---|---|---|---|
+| 1 | `m1a_extensions_and_helpers` | `set_updated_at()` trigger function | (none) |
+| 2 | `m1a_profiles` | `profiles` table, constraints, indexes, RLS enabled (no policies yet = deny all) | 1 |
+| 3 | `m1a_roles_permissions` | `roles`, `permissions`, `role_permissions`, RLS enabled | 1 |
+| 4 | `m1a_user_roles` | `user_roles` + partial unique index, RLS enabled | 2, 3 |
+| 5 | `m1a_audit_logs` | `audit_logs`, immutability trigger, revoked privileges, `log_audit_event()` | 2 |
+| 6 | `m1a_authorization_functions` | `current_user_can_act()`, `has_permission()`, `user_has_permission()`, `my_permissions()`, `assert_admin_remains()`, `temporary_password_lifetime()`, `temporary_password_expired()`, `my_account_state()` | 2–4 |
+| 7 | `m1a_rls_policies` | All SELECT policies (data dictionary §9) | 6 |
+| 8 | `m1a_auth_triggers_and_hook` | `handle_auth_user_created()` / `handle_auth_user_updated()` on `auth.users`; `custom_access_token_hook()` with its grants to `supabase_auth_admin`. **Turning the hook on is configuration, not SQL:** `supabase/config.toml` locally, and the dashboard (Auth › Hooks) for the test and live projects. It goes on the deployment checklist | 2, 4, 5, 6 |
+| 9 | `m1a_admin_rpcs` | Role assignment, deactivate/reactivate, profile update, temporary-password reset marker + grants | 5–7 |
+| 10 | `m1a_seed_roles_permissions` | Six roles, seven permissions, Administrator grants. **Reference data, so it goes in a migration, not `seed.sql`**: it must exist in every environment, including live | 3 |
+
+## 2. Seed strategy
+
+| Data | Where | Environments |
+|---|---|---|
+| Roles, permissions, `role_permissions` | Migration 10 (idempotent `INSERT … ON CONFLICT (key) DO NOTHING`) | All |
+| Test users, one per role (fake names on a reserved test domain such as `example.test`) | Script in `supabase/seed/` (kickoff §3.1) using the Auth Admin API, so the triggers run exactly as in production | Local / test only, **never live** |
+| First (bootstrap) Administrator | A documented one-off server script in `supabase/seed/` (`createUser` with provisioning data and no actor). The insert trigger accepts a missing actor **only while `profiles` is empty**. The bootstrap admin must change the temporary password at first sign-in like everyone else, **within 24 hours** (OD-12). If it expires, use Forgot password: the script cannot run again once `profiles` has a row | Each environment once |
+
+**Changing the matrix later:** a migration inserting or deleting `role_permissions` rows. **Adding a role or permission** (e.g. `campaigns.view` when Campaigns is built): a migration inserting rows. **Retiring a role:** a migration setting `is_active = false`, which fails if users still hold it.
+
+## 3. Rollback / forward-fix approach
+
+- **Forward-fix by default.** Applied migrations are never edited. A mistake is corrected by a new migration.
+- Before **live** migrations, confirm a recent backup exists (OD-10: Pro backups on live; until then the free-plan practice in [open-decisions.md](../decisions/open-decisions.md) note B). Apply to the test project first, then run the automated RLS/policy tests.
+- Destructive changes are split into two releases: stop using the column, then drop it later.
+- `supabase db reset` is for local development only, never against the test or live projects.
+
+## 4. Deployment order (per environment)
+
+1. Apply migrations (`supabase db push`) → 2. confirm the custom access token hook is turned on → 3. run policy tests (test environment) → 4. deploy the Next.js app on Vercel → 5. smoke test sign-in and the forced password change. The database goes first; each migration must stay compatible with the app version already running.
+
+## 5. How future modules add their own migrations
+
+- **Nothing for future modules now.** The base system has migrations 1–10 only. Placeholder pages read no data and have no tables (kickoff §4.2, §8.3).
+- **When a module is approved:**
+  - Design its tables in detail, starting from [erd-draft-full-system.md](erd-draft-full-system.md) and its review.
+  - Add new timestamped migrations with the module's prefix (for example `campaigns_tables`, `campaigns_rls`, `campaigns_seed_permissions`).
+  - Never edit the base-system migrations.
+- **Every module migration:**
+  - enables RLS on each new table;
+  - adds narrowly scoped policies that use `has_permission()` and `current_user_can_act()`;
+  - links owners and actors to `profiles.id`;
+  - writes audited changes to `audit_logs` with new `<domain>.<event>` actions.
+- **Permissions and navigation:** the module's permission keys are inserted as seed rows in a migration. The module's registry entry in `src/config/modules.ts` then changes from `coming_soon` to `available` and gets its `permission` key.

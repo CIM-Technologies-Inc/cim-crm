@@ -1,0 +1,11 @@
+# Generated or vendored
+.next/
+out/
+build/
+coverage/
+pnpm-lock.yaml
+next-env.d.ts
+AGENTS.md
+
+# Hand-written design docs and reference files are not auto-formatted
+docs/
