@@ -69,7 +69,7 @@ export function LoginForm({ next, notice }: { next?: string; notice?: React.Reac
       <p className="text-center text-sm">
         <NextLink
           href="/forgot-password"
-          className="font-medium text-brand-primary underline underline-offset-2 hover:text-brand-accent focus-visible:outline-2 focus-visible:outline-brand-accent"
+          className="font-medium text-brand underline underline-offset-2 hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
         >
           Forgot password?
         </NextLink>

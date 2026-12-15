@@ -4,16 +4,22 @@ import type { ModuleEntry } from "@/config/modules";
 
 import { ComingSoonBadge } from "./coming-soon-badge";
 import { ModuleIcon } from "./module-icon";
+import { Frame, PageBody, PageHeader, Panel } from "./page-header";
 
 export function PlaceholderPage({ module: m }: { module: ModuleEntry }) {
   return (
-    <section className="mx-auto max-w-3xl rounded-lg border border-line bg-card p-8 shadow-sm">
-      <div className="flex flex-wrap items-center gap-3">
-        <ModuleIcon name={m.icon} className="size-6 text-brand-accent" />
-        <h1 className="text-2xl font-semibold text-ink">{m.label}</h1>
-        <ComingSoonBadge />
-      </div>
-      <p className="mt-3 text-muted">{m.description}</p>
-    </section>
+    <>
+      <PageHeader title={m.label} badge={<ComingSoonBadge />} />
+      <PageBody>
+        <Frame className="max-w-3xl">
+          <Panel className="flex items-start gap-4 p-6">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-[10px] border border-line">
+              <ModuleIcon name={m.icon} className="size-5 text-brand" />
+            </span>
+            <p className="pt-2.5 text-muted">{m.description}</p>
+          </Panel>
+        </Frame>
+      </PageBody>
+    </>
   );
 }

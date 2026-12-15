@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Set new password" };
 export default function ResetPasswordPage() {
   return (
     <>
-      <h1 className="text-2xl font-semibold text-ink">Set new password</h1>
+      <h1 className="font-heading text-2xl font-semibold text-ink">Set new password</h1>
       <Suspense fallback={<p className="mt-6 text-sm text-muted">Checking your link…</p>}>
         <ResetPasswordContent />
       </Suspense>
@@ -36,7 +36,7 @@ async function ResetPasswordContent() {
         <p className="text-center text-sm">
           <NextLink
             href="/forgot-password"
-            className="font-medium text-brand-primary underline underline-offset-2 hover:text-brand-accent focus-visible:outline-2 focus-visible:outline-brand-accent"
+            className="font-medium text-brand underline underline-offset-2 hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
           >
             Request a new link
           </NextLink>

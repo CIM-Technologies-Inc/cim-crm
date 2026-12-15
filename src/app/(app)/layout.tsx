@@ -27,9 +27,9 @@ async function SignedInShell({ children }: { children: React.ReactNode }) {
 
 function ShellLoading() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <div className="h-14 bg-brand-primary" />
-      <p className="p-6 text-sm text-muted" role="status">
+    <div className="flex min-h-screen">
+      <div className="hidden w-64 shrink-0 border-r border-sidebar-line bg-sidebar lg:block" />
+      <p className="flex-1 bg-card p-7 text-sm text-muted" role="status">
         Loading…
       </p>
     </div>

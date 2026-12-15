@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Forgot password" };
 export default function ForgotPasswordPage({ searchParams }: PageProps<"/forgot-password">) {
   return (
     <>
-      <h1 className="text-2xl font-semibold text-ink">Forgot password</h1>
+      <h1 className="font-heading text-2xl font-semibold text-ink">Forgot password</h1>
       <p className="mt-1 mb-6 text-sm text-muted">
         Enter the email address of your account. We will send you a link to set a new password.
       </p>

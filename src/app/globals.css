@@ -1,23 +1,42 @@
 @import "tailwindcss";
 
 /*
- * Brand theme tokens (kickoff §8.1). Colours follow the prototype dashboard's dark green header,
- * white cards and green accents. Change them here only.
- * Contrast (WCAG 2.2 AA): white on brand-primary 9.9:1; brand-accent on white 5.0:1;
- * ink on surface 14:1; muted on white 7.6:1.
+ * Brand theme (CIM CRM UI direction, 2026-12-15): CIM Technologies green for actions, a soft
+ * green sidebar, sage and amber in support. Change colours here only; screens use the names.
+ * Contrast (WCAG 2.2 AA, 4.5:1 for text):
+ *   white on brand 5.7:1 · brand on white 5.7:1 · white on brand-dark 12.5:1
+ *   ink on surface 15:1 · muted on white 6.5:1 · muted on sidebar 5.8:1
+ *   brand-hover on sidebar-active 6.0:1 · brand-hover on brand-soft 6.5:1
+ *   danger on white 6.0:1 · danger-ink on danger-soft 7.0:1 · dark text on accent 9.5:1
+ * sage, accent and accent-warm are never used for text on white.
  */
 @theme {
-  --color-brand-primary: #14532d;
-  --color-brand-primary-hover: #166534;
-  --color-brand-accent: #15803d;
-  --color-brand-accent-soft: #dcfce7;
-  --color-surface: #f3f5f4;
+  --color-brand-dark: #0c3b2e;
+  --color-brand: #12763a;
+  --color-brand-hover: #0f6233;
+  --color-brand-soft: #e7f1eb;
+  --color-sage: #6d9773;
+  --color-accent: #ffba00;
+  --color-accent-warm: #bb8a52;
+  --color-danger: #c4161c;
+  --color-danger-ink: #9f1239;
+  --color-danger-soft: #fdecec;
+
+  --color-surface: #f4f6f3;
+  --color-panel: #f6f8f7;
   --color-card: #ffffff;
-  --color-ink: #1f2937;
-  --color-muted: #4b5563;
-  --color-line: #d1d5db;
+  --color-ink: #17231e;
+  --color-muted: #55615b;
+  --color-line: #e3e9e5;
+  --color-line-strong: #c5cfc8;
+
+  --color-sidebar: #eef4f0;
+  --color-sidebar-line: #dce6df;
+  --color-sidebar-hover: #e2ece5;
+  --color-sidebar-active: #d9eadf;
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-poppins), var(--font-geist-sans), ui-sans-serif, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 

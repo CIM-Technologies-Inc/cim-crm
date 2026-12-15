@@ -6,9 +6,9 @@ import { useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { Eye, EyeOff } from "lucide-react";
 
 const inputClass =
-  "block w-full rounded-md border border-line bg-card px-3 py-2 text-ink shadow-sm " +
-  "focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-accent " +
-  "aria-[invalid=true]:border-red-700";
+  "block w-full rounded-lg border border-line-strong bg-card px-3 py-2.5 text-ink " +
+  "focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand " +
+  "aria-[invalid=true]:border-danger";
 
 interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "name"> {
   id: string;
@@ -83,7 +83,7 @@ export function PasswordField({
           onClick={() => setVisible((v) => !v)}
           aria-pressed={visible}
           aria-controls={id}
-          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-accent"
+          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
         >
           {visible ? (
             <EyeOff className="size-4" aria-hidden="true" />
@@ -101,7 +101,7 @@ export function PasswordField({
 function FieldError({ id, error }: { id: string; error?: string }) {
   if (!error) return null;
   return (
-    <p id={id} className="text-sm font-medium text-red-700">
+    <p id={id} className="text-sm font-medium text-danger">
       <span aria-hidden="true">⚠ </span>
       {error}
     </p>
@@ -117,15 +117,15 @@ export function FormMessage({
   children: ReactNode;
 }) {
   const styles = {
-    error: "border-red-700 bg-red-50 text-red-800",
+    error: "border-danger bg-danger-soft text-danger-ink",
     notice: "border-line bg-surface text-ink",
-    success: "border-brand-accent bg-brand-accent-soft text-brand-primary",
+    success: "border-brand bg-brand-soft text-brand",
   }[tone];
   const label = { error: "Error:", notice: "Note:", success: "Done:" }[tone];
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={`rounded-md border-l-4 px-3 py-2 text-sm ${styles}`}
+      className={`rounded-lg border-l-4 px-3 py-2 text-sm ${styles}`}
     >
       <span className="font-semibold">{label} </span>
       {children}
@@ -147,7 +147,7 @@ export function SubmitButton({
       type="submit"
       disabled={pending}
       aria-disabled={pending}
-      className="w-full rounded-md bg-brand-primary px-4 py-2 font-semibold text-white hover:bg-brand-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent disabled:cursor-wait disabled:opacity-70"
+      className="w-full rounded-lg bg-brand px-4 py-2.5 font-semibold text-white hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-wait disabled:opacity-70"
     >
       {pending ? pendingText : children}
     </button>
@@ -156,7 +156,7 @@ export function SubmitButton({
 
 export function PasswordRules({ id, rules }: { id: string; rules: readonly string[] }) {
   return (
-    <div id={id} className="rounded-md bg-surface px-3 py-2 text-sm text-ink">
+    <div id={id} className="rounded-lg bg-surface px-3 py-2 text-sm text-ink">
       <p className="font-medium">Your new password must be:</p>
       <ul className="mt-1 list-disc pl-5">
         {rules.map((rule) => (

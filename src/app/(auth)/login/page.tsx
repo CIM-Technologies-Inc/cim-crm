@@ -30,7 +30,7 @@ const REASONS: Record<LoginReason, { tone: "error" | "notice" | "success"; text:
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <>
-      <h1 className="text-2xl font-semibold text-ink">Sign in</h1>
+      <h1 className="font-heading text-2xl font-semibold text-ink">Sign in</h1>
       <p className="mt-1 mb-6 text-sm text-muted">
         Accounts are created by the Administrator. There is no sign-up.
       </p>

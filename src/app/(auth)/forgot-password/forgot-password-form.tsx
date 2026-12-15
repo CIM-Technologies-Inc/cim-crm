@@ -30,7 +30,7 @@ export function ForgotPasswordForm({ notice }: { notice?: React.ReactNode }) {
     <p className="text-center text-sm">
       <NextLink
         href="/login"
-        className="font-medium text-brand-primary underline underline-offset-2 hover:text-brand-accent focus-visible:outline-2 focus-visible:outline-brand-accent"
+        className="font-medium text-brand underline underline-offset-2 hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
       >
         Back to sign in
       </NextLink>
