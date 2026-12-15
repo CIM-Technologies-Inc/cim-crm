@@ -23,6 +23,7 @@ Each step is one timestamped migration file, small enough to review on its own.
 | 10 | `m1a_seed_roles_permissions` | Six roles, seven permissions, Administrator grants. **Reference data, so it goes in a migration, not `seed.sql`**: it must exist in every environment, including live | 3 |
 | 11 | `m1a_provisioning_role_key` | **Forward fix to 8:** account creation also accepts `role_key` instead of `role_id`, because the bootstrap script (secret key, no table access) cannot look up role ids | 8, 10 |
 | 12 | `m1a_provisioning_on_update` | **Forward fix to 8 and 11:** Supabase Auth inserts a new user first and adds `app_metadata` in a following update, so the insert-time triggers refused every account. Setup moves to a before-update trigger; a deferred constraint trigger refuses, at commit, any account left without a profile. The insert-time functions are dropped (ERD D6) | 8, 11 |
+| 13 | `m1a_password_reset_allowed` | `password_reset_allowed(email)` for the Forgot password Server Function, `service_role` only: unknown and deactivated accounts get no reset email (kickoff §7.3) | 2 |
 
 ## 2. Seed strategy
 

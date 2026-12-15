@@ -1,0 +1,78 @@
+// Server-side session checks (the Data Access Layer for the signed-in user).
+// Pages and Server Functions call these; the proxy's checks are only the first line.
+import "server-only";
+
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+
+import { ACTIVITY_COOKIE_MAX_AGE_SECONDS, LAST_ACTIVITY_COOKIE } from "@/config/session";
+import { createClient } from "@/lib/supabase/server";
+
+import { SET_PASSWORD_PAGE, loginUrl } from "./paths";
+import { isRecoverySession } from "./recovery";
+
+export interface AccountState {
+  status: string;
+  must_change_password: boolean;
+  temp_password_expired: boolean;
+}
+
+export interface SignedInUser {
+  id: string;
+  displayName: string;
+  permissions: string[];
+}
+
+/** Start the idle clock. Call right after a successful sign-in. */
+export async function markActivity(): Promise<void> {
+  (await cookies()).set(LAST_ACTIVITY_COOKIE, String(Date.now()), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: ACTIVITY_COOKIE_MAX_AGE_SECONDS,
+  });
+}
+
+export async function clearActivity(): Promise<void> {
+  (await cookies()).delete(LAST_ACTIVITY_COOKIE);
+}
+
+export async function getAccountState(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+): Promise<AccountState | null> {
+  const { data, error } = await supabase.rpc("my_account_state").maybeSingle<AccountState>();
+  if (error) {
+    console.error("my_account_state failed:", error.code);
+    return null;
+  }
+  return data;
+}
+
+/**
+ * The signed-in user who may use the application: active, own password set, not in a
+ * password-reset session. Anyone else is redirected (the proxy normally does this first).
+ */
+export async function requireActiveUser(): Promise<SignedInUser> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  if (!userId) redirect(loginUrl());
+  if (isRecoverySession(data?.claims)) redirect("/reset-password");
+
+  const state = await getAccountState(supabase);
+  if (!state) redirect(loginUrl("error"));
+  if (state.status !== "active") redirect(loginUrl("deactivated"));
+  if (state.must_change_password) redirect(SET_PASSWORD_PAGE);
+
+  const [{ data: profile }, { data: permissions }] = await Promise.all([
+    supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle(),
+    supabase.rpc("my_permissions"),
+  ]);
+
+  return {
+    id: userId,
+    displayName: (profile?.display_name as string | undefined) ?? "",
+    permissions: ((permissions as string[] | null) ?? []).slice(),
+  };
+}
