@@ -71,7 +71,7 @@ const { data, error } = await supabase.auth.admin.createUser({
   password: temporaryPassword,
   email_confirm: true,
   app_metadata: {
-    moms_provisioning: {
+    crm_provisioning: {
       display_name: displayName,
       role_key: "administrator", // the database checks this role can assign roles
       request_id: `bootstrap-${randomUUID()}`,

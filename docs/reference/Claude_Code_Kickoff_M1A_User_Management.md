@@ -1,7 +1,7 @@
 # Claude Code Project Kickoff --- Marketing Operations Management System (M1A: ERD, Base System, and Module Placeholders)
 
 > **Purpose:** Give Claude Code what it needs to start the Marketing
-> Operations Management System (MOMS) while the proposal is still being
+> Operations Management System (CIM CRM) while the proposal is still being
 > finalized. The team will prompt tasks one at a time.
 >
 > **What to build now (three parts):**
@@ -23,7 +23,7 @@
 ## 1. Instructions to Claude Code
 
 You are assisting the development team in starting the **Marketing
-Operations Management System (MOMS)**. The proposal is **not final**: modules, fields, rules, milestones, and dates may
+Operations Management System (CIM CRM)**. The proposal is **not final**: modules, fields, rules, milestones, and dates may
 still change. This kickoff is therefore written to stand on its own.
 Build only what it describes, and build it so that later decisions can
 be absorbed through data, configuration, and new migrations, not
@@ -59,15 +59,15 @@ into prompts or generated documentation.
 
 ## 2. Product Context
 
-MOMS will be the central platform for the Marketing department: planning,
+CIM CRM will be the central platform for the Marketing department: planning,
 campaigns, online forms, inquiries and leads, follow-up, handoff of
 qualified leads to Sales, marketing expenses, and performance dashboards
 and reports.
 
 ### 2.1 System boundary
 
--   **MOMS owns marketing operations.**
--   **Vtiger Cloud CRM remains the Sales system of record.** MOMS will
+-   **CIM CRM owns marketing operations.**
+-   **Vtiger Cloud CRM remains the Sales system of record.** CIM CRM will
     later hand qualified leads to Vtiger and read sales outcomes back.
 -   Do not build any Vtiger integration now. Vtiger appears only in the
     draft ERD (Section 5.2) and as a placeholder page.
@@ -325,7 +325,7 @@ Guidance for the draft:
 
 -   Keep account, contact, inquiry, lead, and opportunity as separate
     records; one company can have many contacts, inquiries, and leads.
-    Opportunities stay in Vtiger; MOMS keeps only a reference and the
+    Opportunities stay in Vtiger; CIM CRM keeps only a reference and the
     outcome fields it reads back.
 -   Link every future entity that has an owner or creator to `profiles`,
     and every audited change to `audit_logs`, to confirm the base design

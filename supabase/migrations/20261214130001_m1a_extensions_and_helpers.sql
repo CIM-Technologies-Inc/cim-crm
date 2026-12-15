@@ -7,7 +7,7 @@ create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 
 comment on schema private is
-  'Internal helper functions for MOMS. Not exposed by the Data API; not callable by clients.';
+  'Internal helper functions for CIM CRM. Not exposed by the Data API; not callable by clients.';
 
 -- Keeps updated_at current on every UPDATE.
 create or replace function private.set_updated_at()

@@ -5,21 +5,21 @@
 -- INSERTs the row with only {provider, providers} in raw_app_meta_data, then, in the same
 -- transaction, UPDATEs raw_app_meta_data to add the caller's app_metadata (supabase/auth,
 -- internal/api/admin.go: tx.Create(user), then user.UpdateAppMetaData). The before-insert
--- check from migrations 8 and 11 therefore never saw moms_provisioning and refused every
+-- check from migrations 8 and 11 therefore never saw crm_provisioning and refused every
 -- account, including the first Administrator.
 --
 -- New design (ERD D6), same rules as before:
 --   1. INSERT: allowed. A deferred constraint trigger runs when the transaction commits and
---      refuses it unless the account by then has a MOMS profile. So an account created any
+--      refuses it unless the account by then has a CIM CRM profile. So an account created any
 --      other way (public sign-up, invite, social sign-in) is still refused and nothing is
 --      saved.
---   2. The UPDATE that adds moms_provisioning (only for an account with no profile yet):
+--   2. The UPDATE that adds crm_provisioning (only for an account with no profile yet):
 --      same checks as before, then the data is removed from raw_app_meta_data, and the
 --      profile, current role and user.created audit row are created.
--- Adding moms_provisioning to an account that already has a profile is refused.
+-- Adding crm_provisioning to an account that already has a profile is refused.
 
-drop trigger if exists moms_before_user_insert on auth.users;
-drop trigger if exists moms_after_user_insert on auth.users;
+drop trigger if exists crm_before_user_insert on auth.users;
+drop trigger if exists crm_after_user_insert on auth.users;
 drop function if exists private.handle_auth_user_before_insert();
 drop function if exists private.handle_auth_user_created();
 
@@ -43,14 +43,14 @@ begin
 end;
 $$;
 
-create constraint trigger moms_require_profile
+create constraint trigger crm_require_profile
   after insert on auth.users
   deferrable initially deferred
   for each row execute function private.require_auth_user_profile();
 
 
 -- ---------------------------------------------------------------------------------------
--- 2. Set up the account from moms_provisioning
+-- 2. Set up the account from crm_provisioning
 -- ---------------------------------------------------------------------------------------
 create or replace function private.handle_auth_user_provisioning()
 returns trigger
@@ -59,7 +59,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_prov      jsonb := new.raw_app_meta_data -> 'moms_provisioning';
+  v_prov      jsonb := new.raw_app_meta_data -> 'crm_provisioning';
   v_actor_id  uuid;
   v_role_id   uuid;
   v_role_key  text;
@@ -113,7 +113,7 @@ begin
   end if;
 
   -- Never keep the provisioning data on the account (it would appear in tokens).
-  new.raw_app_meta_data := new.raw_app_meta_data - 'moms_provisioning';
+  new.raw_app_meta_data := new.raw_app_meta_data - 'crm_provisioning';
 
   select name into v_role_name from public.roles where id = v_role_id;
 
@@ -145,10 +145,10 @@ begin
 end;
 $$;
 
-create trigger moms_before_user_update
+create trigger crm_before_user_update
   before update on auth.users
   for each row
-  when (new.raw_app_meta_data ? 'moms_provisioning')
+  when (new.raw_app_meta_data ? 'crm_provisioning')
   execute function private.handle_auth_user_provisioning();
 
 revoke all on function private.require_auth_user_profile() from public, anon, authenticated;

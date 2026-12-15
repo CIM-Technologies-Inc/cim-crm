@@ -68,7 +68,7 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  perform pg_advisory_xact_lock(hashtext('moms.assert_admin_remains'));
+  perform pg_advisory_xact_lock(hashtext('crm.assert_admin_remains'));
 
   if not exists (
     select 1

@@ -1,6 +1,6 @@
 -- Migration 11 (forward fix to migration 8): account creation also accepts a role KEY.
 -- The bootstrap script uses only the Auth Admin API (secret key), which has no table
--- access (migration 7), so it cannot look up a role's id. moms_provisioning may now give
+-- access (migration 7), so it cannot look up a role's id. crm_provisioning may now give
 -- role_key (for example 'administrator') instead of role_id. Exactly one of the two must be
 -- given. The resolved role_id is kept for the after-insert trigger. Nothing else changes.
 
@@ -11,7 +11,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_prov         jsonb := new.raw_app_meta_data -> 'moms_provisioning';
+  v_prov         jsonb := new.raw_app_meta_data -> 'crm_provisioning';
   v_actor_id     uuid;
   v_role_id      uuid;
   v_role_key     text;
@@ -57,8 +57,8 @@ begin
   end if;
 
   v_prov := (v_prov - 'role_key') || jsonb_build_object('role_id', v_role_id);
-  perform set_config('moms.provisioning', v_prov::text, true);
-  new.raw_app_meta_data := new.raw_app_meta_data - 'moms_provisioning';
+  perform set_config('crm.provisioning', v_prov::text, true);
+  new.raw_app_meta_data := new.raw_app_meta_data - 'crm_provisioning';
   return new;
 end;
 $$;

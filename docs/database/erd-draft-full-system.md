@@ -1,4 +1,4 @@
-# MOMS Whole-System ERD
+# CIM CRM Whole-System ERD
 
 | | |
 |---|---|
@@ -231,8 +231,8 @@ erDiagram
     external_record_links
 ```
 
-- `external_record_links` holds the Vtiger record references, so Vtiger IDs never appear on MOMS tables (S5).
-- `sync_log` and `sync_retry_queue` point at MOMS records through generic links (S4).
+- `external_record_links` holds the Vtiger record references, so Vtiger IDs never appear on CIM CRM tables (S5).
+- `sync_log` and `sync_retry_queue` point at CIM CRM records through generic links (S4).
 - Opportunities themselves stay in Vtiger (S6).
 
 ### 2.9 Attribution
@@ -316,8 +316,8 @@ These are proposals for review, not decisions.
 | S2 | A lead keeps its **original source and campaign permanently**. Later interactions are `campaign_touches` | Proposal (campaign tracking) |
 | S3 | Lead status changes go only through `lead_status_history`, with a reason | Proposal (lead lifecycle) |
 | S4 | **Cross-module services** (audit, notifications, workflow runs, approvals, attachments, external links, sync log and retry queue) refer to records by `(record_type, record_id)`. **Business records** use real foreign keys | New modules plug in without schema changes. The trade-off is that generic links have no FK, so their functions validate the type and ID |
-| S5 | **Vtiger IDs are kept only in `external_record_links`**, never as columns on MOMS tables | Keeps Vtiger out of core tables (kickoff §2.1). One unique key per external record makes syncs idempotent (company-standards §7) |
-| S6 | **Opportunities stay in Vtiger.** MOMS keeps the reference in `external_record_links` and only the outcome fields it reads back, in `opportunity_outcomes` | Kickoff §5.2. The fields and any manual entry before the integration exists are open (Q1) |
+| S5 | **Vtiger IDs are kept only in `external_record_links`**, never as columns on CIM CRM tables | Keeps Vtiger out of core tables (kickoff §2.1). One unique key per external record makes syncs idempotent (company-standards §7) |
+| S6 | **Opportunities stay in Vtiger.** CIM CRM keeps the reference in `external_record_links` and only the outcome fields it reads back, in `opportunity_outcomes` | Kickoff §5.2. The fields and any manual entry before the integration exists are open (Q1) |
 | S7 | Amounts are stored with their **currency**. PHP totals are calculated at report time | Proposal (budgets in PHP and USD) |
 | S8 | **Typed values** (brand, campaign type, channel, objective, owner) are stored in a `*_typed` column next to the list value. A filled `*_typed` column flags the record for the list to be updated | Proposal (lists with typed values) |
 | S9 | Lists, statuses, score factors, workflows and approval rules are **data**, deactivated rather than deleted | Kickoff §1: later decisions are absorbed through data and configuration |

@@ -6,7 +6,7 @@ import type { LoginReason } from "@/lib/auth/paths";
 
 import { LoginForm } from "./login-form";
 
-export const metadata: Metadata = { title: "Sign in | MOMS" };
+export const metadata: Metadata = { title: "Sign in" };
 
 // Why the user arrived here (set by the proxy and the sign-out/reset flows).
 const REASONS: Record<LoginReason, { tone: "error" | "notice" | "success"; text: string }> = {

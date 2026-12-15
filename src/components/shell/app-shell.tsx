@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Menu, X } from "lucide-react";
 
+import { APP_NAME } from "@/config/app";
 import {
   MODULE_GROUPS,
   findModuleByPath,
@@ -61,7 +62,7 @@ export function AppShell({ children, permissions, userArea }: AppShellProps) {
             href="/home"
             className="rounded font-semibold tracking-wide focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
-            MOMS
+            {APP_NAME}
           </NextLink>
           <span className="text-white/60" aria-hidden="true">
             |

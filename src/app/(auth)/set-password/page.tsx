@@ -6,7 +6,7 @@ import { signOut } from "@/lib/auth/actions";
 
 import { setOwnPassword } from "./actions";
 
-export const metadata: Metadata = { title: "Set your password | MOMS" };
+export const metadata: Metadata = { title: "Set your password" };
 
 // Shown after the first sign-in with a temporary password, and the only page open until the
 // password is changed (the proxy, the Server Function and the database all enforce this).

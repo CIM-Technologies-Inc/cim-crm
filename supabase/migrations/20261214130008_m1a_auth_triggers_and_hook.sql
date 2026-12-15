@@ -1,6 +1,6 @@
 -- Migration 8: triggers on auth.users and the custom access token hook.
 -- See docs/database/erd.md (D6, D7, D8, D16) and docs/database/data-dictionary.md §7.1, §8.
--- Supabase Auth owns auth.users; MOMS only reacts to its inserts and updates.
+-- Supabase Auth owns auth.users; CIM CRM only reacts to its inserts and updates.
 -- The hook must also be TURNED ON in the dashboard: Authentication > Hooks >
 -- Customize Access Token (JWT) Claims > public.custom_access_token_hook (deployment checklist).
 
@@ -9,8 +9,8 @@
 -- Account creation (ERD D6, D7)
 -- ---------------------------------------------------------------------------------------
 -- The server calls the Auth Admin API createUser with
---   app_metadata.moms_provisioning = {actor_id, display_name, role_id, request_id}.
--- BEFORE INSERT: validate, then remove moms_provisioning from app_metadata (so it never
+--   app_metadata.crm_provisioning = {actor_id, display_name, role_id, request_id}.
+-- BEFORE INSERT: validate, then remove crm_provisioning from app_metadata (so it never
 -- appears in tokens) and keep it for this transaction only.
 -- AFTER INSERT: create the profile, the role assignment and the audit row.
 -- Any error aborts the whole insert, so no half-created account can exist.
@@ -22,7 +22,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_prov         jsonb := new.raw_app_meta_data -> 'moms_provisioning';
+  v_prov         jsonb := new.raw_app_meta_data -> 'crm_provisioning';
   v_actor_id     uuid;
   v_role_id      uuid;
   v_display_name text;
@@ -60,8 +60,8 @@ begin
     raise exception 'Not allowed to create accounts' using errcode = 'insufficient_privilege';
   end if;
 
-  perform set_config('moms.provisioning', v_prov::text, true);
-  new.raw_app_meta_data := new.raw_app_meta_data - 'moms_provisioning';
+  perform set_config('crm.provisioning', v_prov::text, true);
+  new.raw_app_meta_data := new.raw_app_meta_data - 'crm_provisioning';
   return new;
 end;
 $$;
@@ -73,7 +73,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_prov      jsonb := nullif(current_setting('moms.provisioning', true), '')::jsonb;
+  v_prov      jsonb := nullif(current_setting('crm.provisioning', true), '')::jsonb;
   v_actor_id  uuid;
   v_role_id   uuid;
   v_role_name text;
@@ -82,7 +82,7 @@ begin
   if v_prov is null then
     raise exception 'Missing provisioning data' using errcode = 'insufficient_privilege';
   end if;
-  perform set_config('moms.provisioning', '', true);
+  perform set_config('crm.provisioning', '', true);
 
   v_actor_id := nullif(v_prov ->> 'actor_id', '')::uuid;
   v_role_id  := (v_prov ->> 'role_id')::uuid;
@@ -116,11 +116,11 @@ begin
 end;
 $$;
 
-create trigger moms_before_user_insert
+create trigger crm_before_user_insert
   before insert on auth.users
   for each row execute function private.handle_auth_user_before_insert();
 
-create trigger moms_after_user_insert
+create trigger crm_after_user_insert
   after insert on auth.users
   for each row execute function private.handle_auth_user_created();
 
@@ -197,7 +197,7 @@ begin
 end;
 $$;
 
-create trigger moms_after_user_update
+create trigger crm_after_user_update
   after update on auth.users
   for each row execute function private.handle_auth_user_updated();
 
@@ -210,7 +210,7 @@ revoke all on function private.handle_auth_user_updated() from public, anon, aut
 -- Custom access token hook (ERD D16)
 -- ---------------------------------------------------------------------------------------
 -- Runs every time Supabase Auth issues or refreshes a session. Refuses the session when:
---   * the account has no MOMS profile, or is deactivated (in addition to the Auth ban);
+--   * the account has no CIM CRM profile, or is deactivated (in addition to the Auth ban);
 --   * the temporary password has expired and the sign-in method is a password or a
 --     token refresh. A recovery (Forgot password) sign-in is allowed, so the user can still
 --     choose their own password.

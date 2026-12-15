@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { InProgressPage } from "@/components/shell/in-progress-page";
 import { MODULES } from "@/config/modules";
 
-export const metadata: Metadata = { title: "Users | MOMS" };
+export const metadata: Metadata = { title: "Users" };
 
 // User Management: built in Slice C.
 export default function UsersPage() {

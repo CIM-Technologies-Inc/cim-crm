@@ -5,7 +5,7 @@ import { FormMessage } from "@/components/forms/form-fields";
 
 import { ForgotPasswordForm } from "./forgot-password-form";
 
-export const metadata: Metadata = { title: "Forgot password | MOMS" };
+export const metadata: Metadata = { title: "Forgot password" };
 
 export default function ForgotPasswordPage({ searchParams }: PageProps<"/forgot-password">) {
   return (

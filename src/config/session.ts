@@ -5,7 +5,7 @@
 export const IDLE_TIMEOUT_HOURS = 8;
 
 /** HttpOnly cookie holding the time (ms since epoch) of the user's last real request. */
-export const LAST_ACTIVITY_COOKIE = "moms_last_activity";
+export const LAST_ACTIVITY_COOKIE = "crm_last_activity";
 
 /** Long-lived on purpose: a missing activity cookie next to a session counts as expired. */
 export const ACTIVITY_COOKIE_MAX_AGE_SECONDS = 400 * 24 * 60 * 60;

@@ -11,7 +11,7 @@
 | Item | Found |
 |---|---|
 | Files | `docs/reference/` (kickoff, proposal, prototype image) and the design docs in `docs/` |
-| Version control | **Not a git repository** (OD-24) |
+| Version control | **GitHub `CIM-Technologies-Inc/cim-crm`** (OD-24) |
 | Framework / package manager | None yet. Node 24 and npm/pnpm are installed on the dev machine |
 | Supabase config, migrations, auth code, UI, deployment settings, `.env` | None |
 
@@ -89,7 +89,7 @@ The app sends **no email**. Only Supabase Auth sends the password-reset email, a
 
 | Topic | Sources | Followed |
 |---|---|---|
-| Opportunities | Kickoff §5.2 keeps opportunities in Vtiger. The proposal also records outcomes in MOMS by hand during the pilot | Kickoff in the draft ERD (S6). The pilot question is recorded (draft ERD Q1) |
+| Opportunities | Kickoff §5.2 keeps opportunities in Vtiger. The proposal also records outcomes in CIM CRM by hand during the pilot | Kickoff in the draft ERD (S6). The pilot question is recorded (draft ERD Q1) |
 | Seed folder | Kickoff §3.1 suggests `supabase/seed/`. Roles and permissions must exist in every environment, including live | Roles and permissions are seeded in a migration. `supabase/seed/` holds the bootstrap-admin and test-user scripts ([migration-plan.md](../database/migration-plan.md) §2) |
 | Table naming | company-standards §6 suggests PascalCase ([TBD]); the kickoff uses snake_case | Kickoff |
 | Idle timeout | company-standards §5 suggests 30 min ([TBD]); the kickoff says 8h | 8h (requirement) |

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 
 import { ComingSoonBadge } from "@/components/shell/coming-soon-badge";
+import { APP_NAME } from "@/config/app";
 
-export const metadata: Metadata = { title: "Home | MOMS" };
+export const metadata: Metadata = { title: "Home" };
 
 // Home placeholder (kickoff §8.4): the layout of docs/reference/prototype-dashboard.png as empty
 // outlines. No numbers, charts or sample data: the dashboard arrives with Reports & Analytics.
@@ -13,7 +14,7 @@ export default function HomePage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold text-ink">Welcome to MOMS</h1>
+        <h1 className="text-2xl font-semibold text-ink">Welcome to {APP_NAME}</h1>
         <ComingSoonBadge />
       </div>
       <p className="text-muted">Your marketing dashboard will appear here.</p>

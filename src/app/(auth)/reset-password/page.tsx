@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 
 import { resetPassword } from "./actions";
 
-export const metadata: Metadata = { title: "Set new password | MOMS" };
+export const metadata: Metadata = { title: "Set new password" };
 
 export default function ResetPasswordPage() {
   return (

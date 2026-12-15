@@ -1,4 +1,4 @@
-# Marketing Operations Management System (MOMS)
+# CIM CRM (Marketing Operations Management System)
 
 The central platform for the Marketing department: planning, campaigns, online forms, inquiries and leads, follow-up, handoff to Sales (Vtiger), expenses, and reports.
 

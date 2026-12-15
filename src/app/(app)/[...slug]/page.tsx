@@ -21,7 +21,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/[...slug]">): Promise<Metadata> {
   const { slug } = await params;
   const entry = comingSoonModule(slug);
-  return { title: entry ? `${entry.label} | MOMS` : "Not found | MOMS" };
+  return { title: entry ? entry.label : "Not found" };
 }
 
 export default async function ComingSoonPage({ params }: PageProps<"/[...slug]">) {

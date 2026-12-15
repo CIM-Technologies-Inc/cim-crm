@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Scope | §1–§9: the base-system tables in the `public` schema (full detail), plus the parts of `auth.users` MOMS relies on. §10: **DRAFT** future entities, purpose and key fields only |
+| Scope | §1–§9: the base-system tables in the `public` schema (full detail), plus the parts of `auth.users` CIM CRM relies on. §10: **DRAFT** future entities, purpose and key fields only |
 | Status | **Draft v3 (2026-12-14), awaiting developer review. No schema has been applied.** v3 adds the §10 draft (kickoff §5.4) and the 24-hour temporary-password expiry (`profiles.temp_password_set_at`, four functions, one audit event; ERD D16) |
 | Database | Supabase PostgreSQL |
 | Conventions | snake_case table and column names (kickoff §5.1); UUID primary keys from `gen_random_uuid()`; all timestamps `timestamptz` in UTC, shown in Asia/Manila (company-standards §4); `created_at` / `updated_at` maintained by a shared `set_updated_at()` trigger |
@@ -11,16 +11,16 @@ Legend: **PK** primary key, **FK** foreign key, **UK** unique, **NN** not null. 
 
 ---
 
-## 1. `auth.users` (owned by Supabase Auth, read-only to MOMS)
+## 1. `auth.users` (owned by Supabase Auth, read-only to CIM CRM)
 
-MOMS never writes these columns with SQL. It changes them through the Supabase Auth Admin API on the server only.
+CIM CRM never writes these columns with SQL. It changes them through the Supabase Auth Admin API on the server only.
 
 | Column | Used for |
 |---|---|
 | `id` | Identity; equals `profiles.id` |
 | `email` | Sign-in email; copied to `profiles.email` by trigger. Created with the email already confirmed |
 | `encrypted_password` | **Never read or copied.** The update trigger only checks whether it changed (`IS DISTINCT FROM`), to maintain `must_change_password` |
-| `raw_app_meta_data -> 'moms_provisioning'` | `{actor_id, display_name, role_id, request_id}` set by the server's `createUser` call. Read **once**, by the before-update trigger that sets the account up (ERD D6), then removed. Users cannot write `app_metadata` |
+| `raw_app_meta_data -> 'crm_provisioning'` | `{actor_id, display_name, role_id, request_id}` set by the server's `createUser` call. Read **once**, by the before-update trigger that sets the account up (ERD D6), then removed. Users cannot write `app_metadata` |
 | `last_sign_in_at` | Optional "last sign-in" column in User Management, read by a server-side function only |
 | `banned_until` | Set through the Admin API on deactivation (cleared on reactivation), so Auth itself refuses sign-in and token refresh |
 
@@ -168,7 +168,7 @@ Password events written by the trigger cannot be skipped. A user who changes the
 | `private.write_audit(…)` | invoker, **not granted to clients** | Internal writer for `audit_logs`, used by triggers and admin RPCs |
 | `private.require_permission(p_key)` | invoker, not granted to clients | Shared guard for the admin RPCs: returns the caller's id or raises |
 | `assert_admin_remains()` | definer | Last-administrator rule (ERD D5), with an advisory lock so two simultaneous changes cannot both pass |
-| `private.handle_auth_user_provisioning()` | trigger, `auth.users` **before update**, only when `moms_provisioning` is present | ERD D6/D7 (migration 12): refuse if the account already has a profile; validate the provisioning data (`role_id` or `role_key`; actor holds `users.create`, or bootstrap while `profiles` is empty with a role that grants `roles.assign`; role active); **remove `moms_provisioning` from `app_metadata`** so it never appears in tokens; create the profile (`temp_password_set_at = now()`), the role assignment and the `user.created` audit row |
+| `private.handle_auth_user_provisioning()` | trigger, `auth.users` **before update**, only when `crm_provisioning` is present | ERD D6/D7 (migration 12): refuse if the account already has a profile; validate the provisioning data (`role_id` or `role_key`; actor holds `users.create`, or bootstrap while `profiles` is empty with a role that grants `roles.assign`; role active); **remove `crm_provisioning` from `app_metadata`** so it never appears in tokens; create the profile (`temp_password_set_at = now()`), the role assignment and the `user.created` audit row |
 | `private.require_auth_user_profile()` | **deferred constraint** trigger, `auth.users` after insert, runs at commit | ERD D6/D7: refuse the whole creation if the new account has no profile by commit (public sign-up, invites, social sign-in) |
 | `public.password_reset_allowed(p_email text)` | definer, stable, **`service_role` only** (migration 13) | Kickoff §7.3: true only when an **active** account has this email. The Forgot password Server Function asks first and calls Supabase Auth only on true, so unknown and deactivated accounts get no email. Returns yes/no only; not callable from browsers (it would reveal which emails have accounts) |
 | `private.handle_auth_user_updated()` | trigger, `auth.users` update | ERD D8: email sync. Own password change → clear the flag and `temp_password_set_at`, set `password_changed_at`, audit. Administrator reset → set the flag and a new `temp_password_set_at`, audit. Recovery email sent → `auth.password_reset_requested` |
@@ -284,7 +284,7 @@ Conventions every entity would follow: a UUID `id`, `created_at`/`updated_at`, a
 |---|---|---|
 | `handoffs` | A qualified lead sent to Sales | lead, submitted by, submitted at, status, rejection reason |
 | `opportunity_outcomes` | Outcome fields read back from the Vtiger opportunity (S6, Q1). The opportunity stays in Vtiger | handoff, status, amount, currency, close date, loss reason, last read at |
-| `external_record_links` | References to Vtiger records (S5) | system, MOMS record type and ID, external module, external ID |
+| `external_record_links` | References to Vtiger records (S5) | system, CIM CRM record type and ID, external module, external ID |
 | `sync_log` | Every sync attempt with Vtiger (Q8) | direction, record type and ID, idempotency key, result, error code, correlation ID, at |
 | `sync_retry_queue` | Failed syncs waiting to be retried (Q8) | sync log entry, attempts, next retry at, status |
 

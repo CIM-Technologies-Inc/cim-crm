@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { APP_FULL_NAME, APP_NAME } from "@/config/app";
+
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MOMS",
-  description: "Marketing Operations Management System",
+  title: { template: `%s | ${APP_NAME}`, default: APP_NAME },
+  description: APP_FULL_NAME,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
