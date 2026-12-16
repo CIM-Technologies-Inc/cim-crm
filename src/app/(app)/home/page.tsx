@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { ComingSoonBadge } from "@/components/shell/coming-soon-badge";
-import { Frame, PageBody, PageHeader, Panel } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { APP_NAME } from "@/config/app";
 
 export const metadata: Metadata = { title: "Home" };
@@ -21,22 +21,13 @@ export default function HomePage() {
       />
       <PageBody>
         <section aria-label="Key figures (coming soon)">
-          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {/* One strip split by thin lines, instead of four separate cards. */}
+          <ul className="grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
             {KPI_SLOTS.map((slot) => (
-              <li key={slot}>
-                <Frame>
-                  <Panel className="flex items-start justify-between gap-3">
-                    <div className="space-y-3">
-                      <span className="block h-3 w-24 rounded bg-surface" aria-hidden="true" />
-                      <span className="block h-6 w-16 rounded bg-surface" aria-hidden="true" />
-                    </div>
-                    <span
-                      className="size-10 rounded-[10px] border border-dashed border-line"
-                      aria-hidden="true"
-                    />
-                  </Panel>
-                  <p className="px-3 pb-1.5 pt-2 text-sm text-muted">Key figure: coming soon</p>
-                </Frame>
+              <li key={slot} className="space-y-3 bg-card p-4">
+                <span className="block h-3 w-24 rounded bg-surface" aria-hidden="true" />
+                <span className="block h-6 w-16 rounded bg-surface" aria-hidden="true" />
+                <p className="text-[13px] text-muted">Key figure: coming soon</p>
               </li>
             ))}
           </ul>
@@ -45,16 +36,11 @@ export default function HomePage() {
         <section aria-label="Charts (coming soon)">
           <ul className="grid gap-4 lg:grid-cols-[2fr_1fr]">
             {PANEL_SLOTS.map((slot) => (
-              <li key={slot}>
-                <Frame className="h-full">
-                  <Panel className="space-y-3">
-                    <span className="block h-3 w-28 rounded bg-surface" aria-hidden="true" />
-                    <span className="block h-6 w-20 rounded bg-surface" aria-hidden="true" />
-                  </Panel>
-                  <Panel className="flex h-64 items-center justify-center border-dashed text-sm text-muted">
-                    Chart: coming soon
-                  </Panel>
-                </Frame>
+              <li key={slot} className="space-y-3">
+                <span className="block h-3 w-28 rounded bg-surface" aria-hidden="true" />
+                <div className="flex h-64 items-center justify-center rounded-lg border border-dashed border-line-strong text-sm text-muted">
+                  Chart: coming soon
+                </div>
               </li>
             ))}
           </ul>

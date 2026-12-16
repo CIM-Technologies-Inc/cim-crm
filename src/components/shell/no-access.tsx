@@ -3,27 +3,21 @@
 // The page renders its own header, so the title shows before the permission check ends.
 import Link from "next/link";
 
+import { buttonClass } from "@/components/ui/button";
 import { HOME_PAGE } from "@/lib/auth/paths";
-
-import { Frame, Panel } from "./page-header";
 
 export function NoAccess() {
   return (
-    <Frame className="max-w-3xl">
-      <Panel className="space-y-3 p-6">
-        <h2 className="font-heading text-base font-semibold text-ink">
-          You don&apos;t have access to this page
-        </h2>
-        <p className="text-sm text-muted">
-          Your role does not include this page. If you need it for your work, ask an administrator.
-        </p>
-        <Link
-          href={HOME_PAGE}
-          className="inline-block text-sm font-medium text-brand underline underline-offset-2 hover:text-brand-hover"
-        >
-          Back to Home
-        </Link>
-      </Panel>
-    </Frame>
+    <div className="max-w-3xl space-y-3 border-y border-line py-6">
+      <h2 className="font-heading text-base font-semibold text-ink">
+        You don&apos;t have access to this page
+      </h2>
+      <p className="text-sm text-muted">
+        Your role does not include this page. If you need it for your work, ask an administrator.
+      </p>
+      <Link href={HOME_PAGE} className={buttonClass.secondary}>
+        Back to Home
+      </Link>
+    </div>
   );
 }

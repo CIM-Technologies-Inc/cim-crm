@@ -5,10 +5,10 @@
 import { useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { Eye, EyeOff } from "lucide-react";
 
-const inputClass =
-  "block w-full rounded-lg border border-line-strong bg-card px-3 py-2.5 text-ink " +
-  "focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand " +
-  "aria-[invalid=true]:border-danger";
+import { buttonClass } from "@/components/ui/button";
+import { Select, controlClass } from "@/components/ui/select";
+
+const inputClass = controlClass;
 
 interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "name"> {
   id: string;
@@ -23,7 +23,7 @@ export function TextField({ id, name, label, error, hint, ...input }: FieldProps
     .filter(Boolean)
     .join(" ");
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium text-ink">
         {label}
       </label>
@@ -59,7 +59,7 @@ export function PasswordField({
     .filter(Boolean)
     .join(" ");
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium text-ink">
         {label}
       </label>
@@ -118,16 +118,15 @@ export function SelectField({
   required?: boolean;
 }) {
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium text-ink">
         {label}
       </label>
-      <select
+      <Select
         id={id}
         name={name}
         defaultValue={defaultValue ?? ""}
         required={required}
-        className={inputClass}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
       >
@@ -139,7 +138,7 @@ export function SelectField({
             {o.label}
           </option>
         ))}
-      </select>
+      </Select>
       <FieldError id={`${id}-error`} error={error} />
     </div>
   );
@@ -184,17 +183,20 @@ export function SubmitButton({
   pending,
   children,
   pendingText,
+  fullWidth = true,
 }: {
   pending: boolean;
   children: ReactNode;
   pendingText: string;
+  /** Full width on the sign-in pages; content width in app forms. */
+  fullWidth?: boolean;
 }) {
   return (
     <button
       type="submit"
       disabled={pending}
       aria-disabled={pending}
-      className="w-full rounded-lg bg-brand px-4 py-2.5 font-semibold text-white hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-wait disabled:opacity-70"
+      className={`${buttonClass.primary} disabled:cursor-wait ${fullWidth ? "w-full" : ""}`}
     >
       {pending ? pendingText : children}
     </button>

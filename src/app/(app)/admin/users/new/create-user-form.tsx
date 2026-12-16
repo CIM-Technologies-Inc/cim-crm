@@ -7,6 +7,7 @@ import { useActionState, useState, type FormEvent } from "react";
 import { Check, Copy } from "lucide-react";
 
 import { FormMessage, SelectField, SubmitButton, TextField } from "@/components/forms/form-fields";
+import { buttonClass } from "@/components/ui/button";
 import {
   DISPLAY_NAME_MAX,
   newUserErrors,
@@ -89,16 +90,11 @@ function CreateUserForm({
       <FormMessage tone="notice">
         A temporary password is generated when you create the user. You will see it once.
       </FormMessage>
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="w-44">
-          <SubmitButton pending={pending} pendingText="Creating…">
-            Create user
-          </SubmitButton>
-        </div>
-        <Link
-          href="/admin/users"
-          className="text-sm font-medium text-brand underline underline-offset-2 hover:text-brand-hover"
-        >
+      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-5">
+        <SubmitButton pending={pending} pendingText="Creating…" fullWidth={false}>
+          Create user
+        </SubmitButton>
+        <Link href="/admin/users" className={buttonClass.secondary}>
           Cancel
         </Link>
       </div>
@@ -141,11 +137,7 @@ function Created({
           >
             {created.temporaryPassword}
           </code>
-          <button
-            type="button"
-            onClick={copy}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-card px-3 py-2 text-sm font-medium text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-          >
+          <button type="button" onClick={copy} className={buttonClass.secondary}>
             {copied ? (
               <Check aria-hidden className="size-4 text-brand" />
             ) : (
@@ -169,18 +161,11 @@ function Created({
         </ul>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Link
-          href="/admin/users"
-          className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-        >
+      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-5">
+        <Link href="/admin/users" className={buttonClass.primary}>
           Back to Users
         </Link>
-        <button
-          type="button"
-          onClick={onAnother}
-          className="text-sm font-medium text-brand underline underline-offset-2 hover:text-brand-hover"
-        >
+        <button type="button" onClick={onAnother} className={buttonClass.secondary}>
           Create another user
         </button>
       </div>

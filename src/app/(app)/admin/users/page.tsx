@@ -5,7 +5,8 @@ import { UserPlus } from "lucide-react";
 
 import { ContentLoading } from "@/components/shell/content-loading";
 import { NoAccess } from "@/components/shell/no-access";
-import { Frame, PageBody, PageHeader, Panel } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { buttonClass } from "@/components/ui/button";
 import { UsersPagination } from "@/components/users/users-pagination";
 import { UsersTable } from "@/components/users/users-table";
 import { UsersToolbar } from "@/components/users/users-toolbar";
@@ -51,10 +52,7 @@ export default function UsersPage({ searchParams }: PageProps<"/admin/users">) {
 async function NewUserButton() {
   if (!(await can("users.create"))) return null;
   return (
-    <Link
-      href="/admin/users/new"
-      className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-    >
+    <Link href="/admin/users/new" className={buttonClass.primary}>
       <UserPlus aria-hidden className="size-4" />
       New user
     </Link>
@@ -72,17 +70,13 @@ async function UsersContent({
   const roles = await fetchRoleOptions();
 
   return (
-    <Frame>
-      <Panel>
-        <UsersToolbar query={query} roles={roles} />
-      </Panel>
-      <Panel className="px-1 py-2">
-        {/* A new key per search shows the loading state while the next results load. */}
-        <Suspense key={userListHref(query, {})} fallback={<UsersLoading />}>
-          <UsersResults query={query} />
-        </Suspense>
-      </Panel>
-    </Frame>
+    <div className="space-y-4">
+      <UsersToolbar query={query} roles={roles} />
+      {/* A new key per search shows the loading state while the next results load. */}
+      <Suspense key={userListHref(query, {})} fallback={<UsersLoading />}>
+        <UsersResults query={query} />
+      </Suspense>
+    </div>
   );
 }
 
@@ -91,7 +85,7 @@ async function UsersResults({ query }: { query: UserListQuery }) {
 
   if (!result.ok) {
     return (
-      <div role="alert" className="space-y-1 px-3 py-6">
+      <div role="alert" className="space-y-1 border-y border-line py-6">
         <p className="font-medium text-danger-ink">The user list could not be loaded.</p>
         <p className="text-sm text-muted">
           Refresh the page to try again. If it keeps happening, tell the system administrator.
@@ -103,7 +97,7 @@ async function UsersResults({ query }: { query: UserListQuery }) {
   if (result.rows.length === 0) {
     const filtered = Boolean(query.search || query.roleId || query.status);
     return (
-      <div className="space-y-2 px-3 py-8 text-center">
+      <div className="space-y-2 border-y border-line py-10 text-center">
         <p className="font-medium text-ink">
           {filtered
             ? "No users match your search."
@@ -124,7 +118,7 @@ async function UsersResults({ query }: { query: UserListQuery }) {
   }
 
   return (
-    <div className="space-y-3 pb-1">
+    <div className="space-y-3">
       <UsersTable rows={result.rows} query={query} />
       <UsersPagination query={query} total={result.total} />
     </div>
@@ -133,7 +127,7 @@ async function UsersResults({ query }: { query: UserListQuery }) {
 
 function UsersLoading() {
   return (
-    <div role="status" className="space-y-3 px-3 py-4">
+    <div role="status" className="space-y-3 border-y border-line py-4">
       <span className="sr-only">Loading users…</span>
       {Array.from({ length: 5 }, (_, i) => (
         <div key={i} aria-hidden className="h-6 animate-pulse rounded bg-surface" />

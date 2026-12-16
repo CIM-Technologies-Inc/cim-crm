@@ -28,7 +28,13 @@
   --color-ink: #17231e;
   --color-muted: #55615b;
   --color-line: #e3e9e5;
+  --color-line-soft: #eff2f0;
   --color-line-strong: #c5cfc8;
+
+  /* Status dots: always shown next to words, never colour alone. Not for text. */
+  --color-status-ok: #1e9a52;
+  --color-status-warn: #d99100;
+  --color-status-off: #9aa39e;
 
   --color-sidebar: #eef4f0;
   --color-sidebar-line: #dce6df;

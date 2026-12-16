@@ -1,8 +1,10 @@
 // The signed-in user's card at the bottom of the sidebar: initials, name and Sign out
-// (kickoff §8.5).
+// (kickoff §8.5). In the icons-only sidebar it stacks to initials and the Sign out icon.
 import { LogOut } from "lucide-react";
 
 import { signOut } from "@/lib/auth/actions";
+
+import { FULL_ONLY, RAIL_STACK } from "./rail-classes";
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -13,20 +15,21 @@ function initials(name: string): string {
 
 export function UserMenu({ name }: { name: string }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-xl border border-line bg-card p-2.5">
+    <div className={`flex items-center gap-2.5 px-1 ${RAIL_STACK}`}>
       <span
-        aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-brand text-[13px] font-semibold text-white"
+        title={name}
+        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar-active text-xs font-semibold text-brand-dark"
       >
-        {initials(name)}
+        <span aria-hidden="true">{initials(name)}</span>
       </span>
-      <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={name}>
+      <p className={`min-w-0 flex-1 truncate text-sm font-semibold text-ink ${FULL_ONLY}`}>
         {name}
       </p>
       <form action={signOut}>
         <button
           type="submit"
-          className="flex size-9 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          title="Sign out"
+          className="flex size-11 items-center justify-center rounded-md text-muted hover:bg-sidebar-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:size-8"
         >
           <LogOut className="size-[18px]" aria-hidden="true" />
           <span className="sr-only">Sign out</span>

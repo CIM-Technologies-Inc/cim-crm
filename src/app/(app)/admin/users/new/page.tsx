@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { ContentLoading } from "@/components/shell/content-loading";
 import { NoAccess } from "@/components/shell/no-access";
-import { Frame, PageBody, PageHeader, Panel } from "@/components/shell/page-header";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { can } from "@/lib/authorization/server";
 import { fetchRoleOptions } from "@/lib/users/list";
 
@@ -20,14 +19,7 @@ export default function NewUserPage() {
       <PageHeader
         title="New user"
         description="Create an account and give it a role. The user sets their own password at first sign-in."
-        actions={
-          <Link
-            href="/admin/users"
-            className="text-sm font-medium text-brand underline underline-offset-2 hover:text-brand-hover"
-          >
-            Back to Users
-          </Link>
-        }
+        breadcrumb={[{ label: "Users", href: "/admin/users" }]}
       />
       <PageBody>
         <Suspense fallback={<ContentLoading rows={4} label="Loading form…" />}>
@@ -42,10 +34,8 @@ async function Content() {
   if (!(await can("users.create"))) return <NoAccess />;
   const roles = await fetchRoleOptions({ activeOnly: true });
   return (
-    <Frame className="max-w-3xl">
-      <Panel className="p-6">
-        <CreateUser roles={roles} />
-      </Panel>
-    </Frame>
+    <div className="max-w-xl">
+      <CreateUser roles={roles} />
+    </div>
   );
 }
