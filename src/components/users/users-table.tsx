@@ -1,11 +1,10 @@
 // The Users list (kickoff §7.4, v2 UI). Wide screens: a table with sortable columns (links,
 // so sorting lives in the URL). Phones: one compact row per user instead of a table that
-// scrolls sideways. Status is a dot plus words, never colour alone (kickoff §8.3).
+// scrolls sideways. Each user links to their page.
 import Link from "next/link";
 import { ArrowDown, ArrowUp } from "lucide-react";
 
 import { LocalDateTime } from "@/components/ui/local-date-time";
-import { StatusDot } from "@/components/ui/status-dot";
 import {
   userListHref,
   type UserListQuery,
@@ -13,33 +12,7 @@ import {
   type UserSort,
 } from "@/lib/users/list";
 
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const letters =
-    parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] ?? "?").slice(0, 2);
-  return letters.toUpperCase();
-}
-
-function Avatar({ name }: { name: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar-active text-xs font-semibold text-brand-dark"
-    >
-      {initials(name)}
-    </span>
-  );
-}
-
-function Status({ user }: { user: UserListRow }) {
-  if (user.status === "deactivated") return <StatusDot tone="off">Deactivated</StatusDot>;
-  if (user.must_change_password) return <StatusDot tone="warn">Password not changed</StatusDot>;
-  return <StatusDot tone="ok">Active</StatusDot>;
-}
-
-function LastSignIn({ value }: { value: string | null }) {
-  return value ? <LocalDateTime value={value} /> : <>Never</>;
-}
+import { Avatar, LastSignIn, UserStatusDot as Status } from "./user-bits";
 
 export function UsersTable({ rows, query }: { rows: UserListRow[]; query: UserListQuery }) {
   return (
@@ -47,22 +20,27 @@ export function UsersTable({ rows, query }: { rows: UserListRow[]; query: UserLi
       {/* Phones */}
       <ul className="divide-y divide-line-soft border-y border-line md:hidden">
         {rows.map((u) => (
-          <li key={u.id} className="flex gap-3 px-1 py-3">
-            <Avatar name={u.display_name} />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-baseline gap-2">
-                <p className="min-w-0 truncate font-semibold text-ink">{u.display_name}</p>
-                <p className="ml-auto shrink-0 text-xs text-muted">
-                  <LastSignIn value={u.last_sign_in_at} />
+          <li key={u.id}>
+            <Link
+              href={`/admin/users/${u.id}`}
+              className="flex gap-3 px-1 py-3 no-underline hover:bg-surface/60"
+            >
+              <Avatar name={u.display_name} />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline gap-2">
+                  <p className="min-w-0 truncate font-semibold text-ink">{u.display_name}</p>
+                  <p className="ml-auto shrink-0 text-xs text-muted">
+                    <LastSignIn value={u.last_sign_in_at} />
+                  </p>
+                </div>
+                <p className="truncate text-[13px] text-muted">{u.email}</p>
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-ink/80">
+                  <span>{u.role_name ?? "No role"}</span>
+                  <span aria-hidden="true">·</span>
+                  <Status user={u} />
                 </p>
               </div>
-              <p className="truncate text-[13px] text-muted">{u.email}</p>
-              <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-ink/80">
-                <span>{u.role_name ?? "No role"}</span>
-                <span aria-hidden="true">·</span>
-                <Status user={u} />
-              </p>
-            </div>
+            </Link>
           </li>
         ))}
       </ul>
@@ -91,7 +69,12 @@ export function UsersTable({ rows, query }: { rows: UserListRow[]; query: UserLi
                   <div className="flex items-center gap-3">
                     <Avatar name={u.display_name} />
                     <div className="min-w-0">
-                      <p className="truncate font-medium text-ink">{u.display_name}</p>
+                      <Link
+                        href={`/admin/users/${u.id}`}
+                        className="block truncate font-medium text-ink no-underline hover:text-brand hover:underline"
+                      >
+                        {u.display_name}
+                      </Link>
                       <p className="truncate text-[13px] text-muted">{u.email}</p>
                     </div>
                   </div>
