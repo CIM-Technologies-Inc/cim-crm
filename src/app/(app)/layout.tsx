@@ -2,7 +2,7 @@ import { Suspense } from "react";
 
 import { AppShell } from "@/components/shell/app-shell";
 import { UserMenu } from "@/components/shell/user-menu";
-import { requireActiveUser } from "@/lib/auth/server";
+import { getCurrentUser } from "@/lib/authorization/server";
 
 // Layout for every signed-in page. The session is checked on the server here (not only in
 // the proxy): signed-out users, users with a temporary password and reset-link sessions are
@@ -17,7 +17,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 }
 
 async function SignedInShell({ children }: { children: React.ReactNode }) {
-  const user = await requireActiveUser();
+  // Loaded once per request; the page's permission check reuses the same result.
+  const user = await getCurrentUser();
   return (
     <AppShell permissions={user.permissions} userArea={<UserMenu name={user.displayName} />}>
       {children}

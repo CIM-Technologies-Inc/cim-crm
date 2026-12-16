@@ -41,6 +41,13 @@
 - The ❓ cells are **questions, not proposals.** Nothing in the source documents grants them.
 - The updated proposal gives the Marketing Manager rights over **workflows and approval rules** "within the limits set by the Administrator" (DP-33) and lets Marketing Staff **export their own leads** (DP-15). Those permissions are added with their modules and are **not** seeded now (kickoff §2.2).
 
+### Where the application checks permissions
+
+- **Pages:** each admin page calls `can(<key>)` on the server (`src/lib/authorization/server.ts`). Without the permission it shows "You don't have access to this page" (`NoAccess`), whatever the URL. Users: `users.view`; Roles & Permissions: `roles.view`; Change History: `audit_logs.view`.
+- **Actions:** Server Functions call `requirePermission(<key>)` before doing anything.
+- **Menu:** items without the permission are hidden. This is convenience only, not a control.
+- **Database:** RLS and the RPCs check the same keys again (section 3), so a missed check in the app still cannot expose data.
+
 ## 3. Protection rules (enforced in database functions, not only in the UI)
 
 | Rule | Source | How it is enforced |
