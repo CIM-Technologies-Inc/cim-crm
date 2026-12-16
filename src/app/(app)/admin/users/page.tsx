@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { UserPlus } from "lucide-react";
 
 import { ContentLoading } from "@/components/shell/content-loading";
 import { NoAccess } from "@/components/shell/no-access";
@@ -28,13 +29,35 @@ const PAGE = MODULES.find((m) => m.key === "admin_users")!;
 export default function UsersPage({ searchParams }: PageProps<"/admin/users">) {
   return (
     <>
-      <PageHeader title={PAGE.label} description={PAGE.description} />
+      <PageHeader
+        title={PAGE.label}
+        description={PAGE.description}
+        actions={
+          <Suspense fallback={null}>
+            <NewUserButton />
+          </Suspense>
+        }
+      />
       <PageBody>
         <Suspense fallback={<ContentLoading label="Loading users…" rows={6} />}>
           <UsersContent searchParams={searchParams} />
         </Suspense>
       </PageBody>
     </>
+  );
+}
+
+// Shown only to people who may create users; the New user page and the database check again.
+async function NewUserButton() {
+  if (!(await can("users.create"))) return null;
+  return (
+    <Link
+      href="/admin/users/new"
+      className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+    >
+      <UserPlus aria-hidden className="size-4" />
+      New user
+    </Link>
   );
 }
 

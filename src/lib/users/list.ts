@@ -97,14 +97,17 @@ export async function fetchUserList(query: UserListQuery): Promise<UserListResul
   return { ok: true, rows, total: rows.length ? Number(rows[0].total_count) : 0 };
 }
 
-/** Roles for the filter. Readable with users.view (RLS, migration 7). */
-export async function fetchRoleOptions(): Promise<RoleOption[]> {
+/**
+ * Roles for the list filter (all) or the Create user form (active only: a retired role cannot
+ * be newly assigned). Readable with users.view or roles.view (RLS, migration 7).
+ */
+export async function fetchRoleOptions({
+  activeOnly = false,
+}: { activeOnly?: boolean } = {}): Promise<RoleOption[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("roles")
-    .select("id, name")
-    .order("sort_order")
-    .order("name");
+  let request = supabase.from("roles").select("id, name");
+  if (activeOnly) request = request.eq("is_active", true);
+  const { data, error } = await request.order("sort_order").order("name");
   if (error) {
     console.error("roles read failed:", error.code);
     return [];

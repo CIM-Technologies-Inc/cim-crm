@@ -98,6 +98,53 @@ export function PasswordField({
   );
 }
 
+export function SelectField({
+  id,
+  name,
+  label,
+  error,
+  options,
+  placeholder,
+  defaultValue,
+  required,
+}: {
+  id: string;
+  name: string;
+  label: string;
+  error?: string;
+  options: readonly { value: string; label: string }[];
+  placeholder: string;
+  defaultValue?: string;
+  required?: boolean;
+}) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="block text-sm font-medium text-ink">
+        {label}
+      </label>
+      <select
+        id={id}
+        name={name}
+        defaultValue={defaultValue ?? ""}
+        required={required}
+        className={inputClass}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+      >
+        <option value="" disabled>
+          {placeholder}
+        </option>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <FieldError id={`${id}-error`} error={error} />
+    </div>
+  );
+}
+
 function FieldError({ id, error }: { id: string; error?: string }) {
   if (!error) return null;
   return (
