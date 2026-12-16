@@ -4,12 +4,16 @@
 import "server-only";
 
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 
 import { supabasePublishableKey, supabaseUrl } from "./env";
 
 export async function createClient() {
   const cookieStore = await cookies();
+  // Supabase checks the session's expiry time (Date.now()) as it starts. io() tells
+  // Next.js (Cache Components) that this runs per request, never in a prerender.
+  await io();
 
   return createServerClient(supabaseUrl, supabasePublishableKey, {
     cookies: {
