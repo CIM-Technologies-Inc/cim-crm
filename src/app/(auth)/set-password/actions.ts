@@ -36,7 +36,15 @@ export async function setOwnPassword(
   if (fieldErrors.password || fieldErrors.confirm) return { fieldErrors };
 
   const { error } = await supabase.auth.updateUser({ password });
-  if (error) return { error: passwordUpdateMessage(error) };
+  if (error) {
+    // Supabase Auth deleted this session (for example an administrator reset the password
+    // again): saving cannot work, so start over at sign-in instead of showing a vague error.
+    if (error.name === "AuthSessionMissingError" || error.code === "session_not_found") {
+      await supabase.auth.signOut({ scope: "local" });
+      redirect(loginUrl("session_ended"));
+    }
+    return { error: passwordUpdateMessage(error) };
+  }
 
   // Sign out other sessions (kickoff §7.1); this one continues.
   const { error: othersError } = await supabase.auth.signOut({ scope: "others" });

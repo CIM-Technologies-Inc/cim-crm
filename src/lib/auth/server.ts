@@ -15,6 +15,10 @@ export interface AccountState {
   status: string;
   must_change_password: boolean;
   temp_password_expired: boolean;
+  /** This session or token is older than the current temporary password (migration 18). */
+  session_superseded: boolean;
+  /** Supabase Auth no longer has this session (migration 18). */
+  session_ended: boolean;
 }
 
 export interface SignedInUser {

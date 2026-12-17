@@ -5,7 +5,8 @@
 //
 // 1. Refresh the Supabase session cookies.
 // 2. Idle sign-out after IDLE_TIMEOUT_HOURS with no request from the user (OD-6, note A).
-// 3. End the session of a deactivated account or an expired temporary password.
+// 3. End the session of a deactivated account, an expired temporary password, a session that
+//    started before an administrator reset the password, or one Supabase Auth has deleted.
 // 4. Keep a user with a temporary password on "Set your password".
 // 5. Send signed-out visitors to the login page, remembering the page they asked for.
 import { createServerClient } from "@supabase/ssr";
@@ -25,6 +26,7 @@ import {
   type LoginReason,
 } from "@/lib/auth/paths";
 import { isRecoverySession } from "@/lib/auth/recovery";
+import type { AccountState } from "@/lib/auth/server";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/env";
 
 const IDLE_LIMIT_MS = IDLE_TIMEOUT_HOURS * 60 * 60 * 1000;
@@ -93,13 +95,13 @@ export async function proxy(request: NextRequest) {
   }
 
   // Account state: works for a user who still has a temporary password.
-  const { data: state, error } = await supabase.rpc("my_account_state").maybeSingle<{
-    status: string;
-    must_change_password: boolean;
-    temp_password_expired: boolean;
-  }>();
+  const { data: state, error } = await supabase.rpc("my_account_state").maybeSingle<AccountState>();
   if (error || !state) return endSession("error");
   if (state.status !== "active") return endSession("deactivated");
+  // An administrator reset the password after this session started (migrations 15, 18).
+  if (state.session_superseded) return endSession("password_reset_by_admin");
+  // Supabase Auth has deleted this session (for example "sign out other browsers").
+  if (state.session_ended) return endSession("session_ended");
   if (state.must_change_password && state.temp_password_expired) {
     return endSession("temporary_password_expired");
   }

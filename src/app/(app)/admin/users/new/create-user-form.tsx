@@ -4,9 +4,9 @@
 // The password lives only in this component's state: leaving or reloading the page drops it.
 import Link from "next/link";
 import { useActionState, useState, type FormEvent } from "react";
-import { Check, Copy } from "lucide-react";
 
 import { FormMessage, SelectField, SubmitButton, TextField } from "@/components/forms/form-fields";
+import { TemporaryPasswordPanel } from "@/components/users/temporary-password-panel";
 import { buttonClass } from "@/components/ui/button";
 import {
   DISPLAY_NAME_MAX,
@@ -109,57 +109,13 @@ function Created({
   created: NonNullable<CreateUserState["created"]>;
   onAnother: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(created.temporaryPassword);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
-
   return (
     <div className="max-w-lg space-y-4">
       <FormMessage tone="success">
         {created.displayName} ({created.email}) was created as {created.roleName}.
       </FormMessage>
 
-      <div className="space-y-2">
-        <p id="temp-password-label" className="text-sm font-medium text-ink">
-          Temporary password
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <code
-            aria-labelledby="temp-password-label"
-            className="rounded-lg border border-line-strong bg-surface px-3 py-2 font-mono text-base tracking-wide text-ink select-all"
-          >
-            {created.temporaryPassword}
-          </code>
-          <button type="button" onClick={copy} className={buttonClass.secondary}>
-            {copied ? (
-              <Check aria-hidden className="size-4 text-brand" />
-            ) : (
-              <Copy aria-hidden className="size-4" />
-            )}
-            {copied ? "Copied" : "Copy"}
-          </button>
-        </div>
-        <p role="status" className="sr-only">
-          {copied ? "Temporary password copied." : ""}
-        </p>
-      </div>
-
-      <div className="rounded-lg border-l-4 border-accent bg-accent/10 px-3 py-2 text-sm text-ink">
-        <p className="font-semibold">This password is shown only once.</p>
-        <ul className="mt-1 list-disc space-y-0.5 pl-5">
-          <li>Give it to the user in person or by chat.</li>
-          <li>Never send it in the same message as their email address.</li>
-          <li>Delete the chat message after their first sign-in.</li>
-          <li>It expires 24 hours from now if they do not sign in and change it.</li>
-        </ul>
-      </div>
+      <TemporaryPasswordPanel password={created.temporaryPassword} />
 
       <div className="flex flex-wrap items-center gap-2 border-t border-line pt-5">
         <Link href="/admin/users" className={buttonClass.primary}>

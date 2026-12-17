@@ -15,10 +15,12 @@ export const LOGIN_PAGE = "/login";
 /** Why the user was sent to the login page. Each maps to one message on that page. */
 export type LoginReason =
   | "session_expired"
+  | "session_ended"
   | "signed_out"
   | "deactivated"
   | "temporary_password_expired"
   | "password_reset"
+  | "password_reset_by_admin"
   | "error";
 
 export function loginUrl(reason?: LoginReason, next?: string): string {

@@ -1,6 +1,7 @@
 "use server";
 
-// Changes on the user page (kickoff §7.4): display name, role, deactivate and reactivate.
+// Changes on the user page (kickoff §7.4): display name, role, deactivate, reactivate and
+// reset temporary password.
 // Each action checks its permission here, and the database function checks it again, plus
 // the rules it owns: not your own role or account, the last active Administrator, and the
 // user's current status (migrations 6 and 9). Every change writes its own change-history
@@ -15,6 +16,7 @@ import { PermissionDeniedError, requirePermission } from "@/lib/authorization/se
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isUserId } from "@/lib/users/detail";
+import { generateTemporaryPassword } from "@/lib/users/temporary-password";
 import { DISPLAY_NAME_MAX } from "@/lib/users/validation";
 
 export interface UserActionState {
@@ -209,4 +211,64 @@ export async function reactivateUser(userId: string): Promise<UserActionState> {
 
   refresh();
   return { done: "User reactivated. They can sign in again." };
+}
+
+export interface ResetPasswordState extends UserActionState {
+  /** Returned once, shown once. Never stored, logged or emailed. */
+  temporaryPassword?: string;
+}
+
+/**
+ * Reset temporary password (users.update, OD-25). 1) begin_temporary_password_reset marks
+ * the reset (and refuses your own account or a deactivated user); 2) the Auth Admin API sets
+ * the new password, and the auth.users trigger sees the mark, sets must_change_password and
+ * writes the change-history entry; 3) if step 2 fails, the mark is removed. Sessions that
+ * started before the reset end on their next page (my_account_state and the access token
+ * hook, migration 15).
+ */
+export async function resetTemporaryPassword(userId: string): Promise<ResetPasswordState> {
+  const check = await actorWith("users.update");
+  if ("state" in check) return check.state;
+  if (!isUserId(userId)) return { error: "This user does not exist." };
+  if (userId === check.actor.id) return { error: "You can't reset your own password here." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("begin_temporary_password_reset", {
+    p_user_id: userId,
+    p_request_id: randomUUID(),
+  });
+  if (error) {
+    if (error.code === "P0002") {
+      return {
+        error: "This user is deactivated. Reactivate them before resetting their password.",
+      };
+    }
+    if (error.code === "42501") {
+      return error.message?.includes("own password")
+        ? { error: "You can't reset your own password here." }
+        : { error: "Your role is not allowed to make this change." };
+    }
+    logFailure("begin_temporary_password_reset", error);
+    return { error: TRY_AGAIN };
+  }
+
+  const temporaryPassword = generateTemporaryPassword();
+  const { error: authError } = await createAdminClient().auth.admin.updateUserById(userId, {
+    password: temporaryPassword,
+  });
+  if (authError) {
+    // Status and code only: never the request, which holds the password.
+    console.error("Set temporary password failed:", authError.status, authError.code);
+    const { error: cancelError } = await supabase.rpc("cancel_temporary_password_reset", {
+      p_user_id: userId,
+    });
+    if (cancelError) logFailure("cancel_temporary_password_reset", cancelError);
+    return { error: TRY_AGAIN };
+  }
+
+  refresh();
+  return {
+    done: "Temporary password reset. The old password no longer works, and any open session ends on its next page.",
+    temporaryPassword,
+  };
 }

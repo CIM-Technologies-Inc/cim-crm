@@ -9,13 +9,16 @@ import {
   changeRole,
   deactivateUser,
   reactivateUser,
+  resetTemporaryPassword,
   updateDisplayName,
+  type ResetPasswordState,
   type UserActionState,
 } from "@/app/(app)/admin/users/[id]/actions";
 import { FormMessage, SubmitButton, TextField } from "@/components/forms/form-fields";
 import { buttonClass } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Select } from "@/components/ui/select";
+import { TemporaryPasswordPanel } from "@/components/users/temporary-password-panel";
 import { DISPLAY_NAME_MAX } from "@/lib/users/validation";
 
 const small = `${buttonClass.secondary} h-9 sm:h-8 px-3 text-[13px]`;
@@ -286,6 +289,74 @@ export function StatusControl({
             <p className="text-muted">You can reactivate them later.</p>
           </>
         )}
+        {state.error && open && <FormMessage tone="error">{state.error}</FormMessage>}
+      </ConfirmDialog>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+// Reset temporary password: confirmed, then the new password is shown once.
+// ---------------------------------------------------------------------------------------
+export function PasswordReset({
+  userId,
+  userName,
+  unavailable,
+}: {
+  userId: string;
+  userName: string;
+  unavailable?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  // Kept only here, in memory, until "Done" or leaving the page.
+  const [password, setPassword] = useState<string | null>(null);
+  const [state, dispatch, pending] = useActionState<ResetPasswordState>(async () => {
+    const result = await resetTemporaryPassword(userId);
+    if (result.temporaryPassword) {
+      setPassword(result.temporaryPassword);
+      setOpen(false);
+    }
+    // The password is not kept in the action state.
+    return { done: result.done, error: result.error };
+  }, {});
+
+  if (password) {
+    return (
+      <div className="max-w-lg space-y-4 pt-1">
+        {state.done && <FormMessage tone="success">{state.done}</FormMessage>}
+        <TemporaryPasswordPanel password={password} />
+        <button type="button" onClick={() => setPassword(null)} className={buttonClass.secondary}>
+          Done, I have handed it over
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {unavailable ? (
+        <Unavailable>{unavailable}</Unavailable>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className={small}>
+          Reset temporary password
+        </button>
+      )}
+      {!open && state.error && <Outcome state={state} />}
+
+      <ConfirmDialog
+        open={open}
+        title={`Reset ${userName}'s password?`}
+        confirmLabel="Reset password"
+        pendingLabel="Resetting…"
+        pending={pending}
+        onConfirm={() => startTransition(() => dispatch())}
+        onClose={() => setOpen(false)}
+      >
+        <p>
+          A new temporary password is created and shown to you once. Their current password stops
+          working at once, and any session they have open ends on its next page.
+        </p>
+        <p className="text-muted">They must choose a new password when they next sign in.</p>
         {state.error && open && <FormMessage tone="error">{state.error}</FormMessage>}
       </ConfirmDialog>
     </div>

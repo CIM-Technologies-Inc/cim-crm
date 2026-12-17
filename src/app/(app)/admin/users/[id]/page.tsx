@@ -9,7 +9,12 @@ import { buttonClass } from "@/components/ui/button";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import { Avatar, LastSignIn, UserStatusDot } from "@/components/users/user-bits";
 import { HistoryList } from "@/components/users/history-list";
-import { DisplayNameEditor, RoleChanger, StatusControl } from "@/components/users/user-actions";
+import {
+  DisplayNameEditor,
+  PasswordReset,
+  RoleChanger,
+  StatusControl,
+} from "@/components/users/user-actions";
 import { can, getCurrentUser } from "@/lib/authorization/server";
 import {
   fetchUserDetail,
@@ -107,6 +112,11 @@ async function UserContent({
       : deactivated
         ? "Reactivate this user before changing their role."
         : undefined,
+    passwordUnavailable: self
+      ? "You can't reset your own password here."
+      : deactivated
+        ? "Reactivate this user before resetting their password."
+        : undefined,
   };
 
   return (
@@ -148,6 +158,7 @@ interface Controls {
   canAssign: boolean;
   roles: RoleOption[];
   roleUnavailable?: string;
+  passwordUnavailable?: string;
 }
 
 function Profile({ user, controls }: { user: UserDetail; controls: Controls }) {
@@ -188,23 +199,34 @@ function Profile({ user, controls }: { user: UserDetail; controls: Controls }) {
           )}
         </Row>
         <Row label="Password">
-          {user.must_change_password ? (
-            <>
-              Temporary password, not yet changed
-              {user.temp_password_set_at && (
-                <span className="text-muted">
-                  {" "}
-                  (set <LocalDateTime value={user.temp_password_set_at} />)
-                </span>
+          <div className="space-y-2">
+            <p>
+              {user.must_change_password ? (
+                <>
+                  Temporary password, not yet changed
+                  {user.temp_password_set_at && (
+                    <span className="text-muted">
+                      {" "}
+                      (set <LocalDateTime value={user.temp_password_set_at} />)
+                    </span>
+                  )}
+                </>
+              ) : user.password_changed_at ? (
+                <>
+                  Changed <LocalDateTime value={user.password_changed_at} />
+                </>
+              ) : (
+                "Set by the user"
               )}
-            </>
-          ) : user.password_changed_at ? (
-            <>
-              Changed <LocalDateTime value={user.password_changed_at} />
-            </>
-          ) : (
-            "Set by the user"
-          )}
+            </p>
+            {controls.canUpdate && (
+              <PasswordReset
+                userId={user.id}
+                userName={user.display_name}
+                unavailable={controls.passwordUnavailable}
+              />
+            )}
+          </div>
         </Row>
         <Row label="Last sign-in">
           <LastSignIn value={user.last_sign_in_at} />
