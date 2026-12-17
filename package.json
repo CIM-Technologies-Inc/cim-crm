@@ -11,6 +11,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm lint && pnpm typecheck && pnpm format:check",
+    "test": "node --test \"supabase/tests/*.test.mjs\"",
     "bootstrap:admin": "node --env-file=.env.local supabase/seed/bootstrap-admin.mjs"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.5",
     "@types/react": "^19",
