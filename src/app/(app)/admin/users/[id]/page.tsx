@@ -8,8 +8,9 @@ import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { buttonClass } from "@/components/ui/button";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import { Avatar, LastSignIn, UserStatusDot } from "@/components/users/user-bits";
-import { can } from "@/lib/authorization/server";
 import { HistoryList } from "@/components/users/history-list";
+import { DisplayNameEditor, RoleChanger, StatusControl } from "@/components/users/user-actions";
+import { can, getCurrentUser } from "@/lib/authorization/server";
 import {
   fetchUserDetail,
   fetchUserHistory,
@@ -18,6 +19,7 @@ import {
   type HistoryKind,
   type UserDetail,
 } from "@/lib/users/detail";
+import { fetchRoleOptions, type RoleOption } from "@/lib/users/list";
 
 export const metadata: Metadata = { title: "User" };
 
@@ -26,7 +28,8 @@ const BREADCRUMB = [{ label: "Users", href: "/admin/users" }];
 // User detail (kickoff §7.4). The user's name is the page title, so the whole page loads
 // inside <Suspense>; the URL's id is read there too. Checked on the server, and
 // get_user_detail / list_user_history check their permissions again in the database.
-// Step 1 shows the user only; changing them comes next.
+// The change controls show only with the matching permission; the Server Functions and the
+// database check again. When a change is not possible, the page says why.
 type Props = PageProps<"/admin/users/[id]">;
 
 export default function UserPage({ params, searchParams }: Props) {
@@ -86,14 +89,53 @@ async function UserContent({
   }
 
   const user = result.user;
-  const showHistory = await can("audit_logs.view");
+  const [me, showHistory, canUpdate, canAssign, canDeactivate] = await Promise.all([
+    getCurrentUser(),
+    can("audit_logs.view"),
+    can("users.update"),
+    can("roles.assign"),
+    can("users.deactivate"),
+  ]);
+  const self = me.id === user.id;
+  const deactivated = user.status === "deactivated";
+  const controls: Controls = {
+    canUpdate,
+    canAssign,
+    roles: canAssign ? await fetchRoleOptions({ activeOnly: true }) : [],
+    roleUnavailable: self
+      ? "You can't change your own role."
+      : deactivated
+        ? "Reactivate this user before changing their role."
+        : undefined,
+  };
 
   return (
     <>
       <PageHeader title={user.display_name} breadcrumb={BREADCRUMB} />
       <PageBody>
         <div className="max-w-3xl space-y-8">
-          <Profile user={user} />
+          {!canUpdate && !canAssign && !canDeactivate && (
+            <p className="text-sm text-muted">Your role can view users but not change them.</p>
+          )}
+          <Profile user={user} controls={controls} />
+          {canDeactivate && (
+            <section aria-labelledby="status-heading" className="space-y-3">
+              <h2 id="status-heading" className="font-heading text-base font-semibold text-ink">
+                Account status
+              </h2>
+              <p className="text-sm text-muted">
+                {deactivated
+                  ? "This user is deactivated and cannot sign in. Reactivating lets them sign in again with their current password."
+                  : "Deactivating signs this user out and stops them from signing in. Nothing is deleted."}
+              </p>
+              <StatusControl
+                userId={user.id}
+                userName={user.display_name}
+                deactivated={deactivated}
+                unavailable={self ? "You can't deactivate your own account." : undefined}
+              />
+            </section>
+          )}
           {showHistory && <History user={user} kind={parseHistoryKind(await searchParams)} />}
         </div>
       </PageBody>
@@ -101,7 +143,14 @@ async function UserContent({
   );
 }
 
-function Profile({ user }: { user: UserDetail }) {
+interface Controls {
+  canUpdate: boolean;
+  canAssign: boolean;
+  roles: RoleOption[];
+  roleUnavailable?: string;
+}
+
+function Profile({ user, controls }: { user: UserDetail; controls: Controls }) {
   return (
     <section aria-labelledby="profile-heading" className="space-y-3">
       <div className="flex items-center gap-3">
@@ -117,8 +166,27 @@ function Profile({ user }: { user: UserDetail }) {
         </div>
       </div>
       <dl className="divide-y divide-line-soft border-y border-line text-sm">
-        <Row label="Display name">{user.display_name}</Row>
-        <Row label="Role">{user.role_name ?? "No role"}</Row>
+        <Row label="Display name">
+          <DisplayNameEditor
+            userId={user.id}
+            name={user.display_name}
+            canEdit={controls.canUpdate}
+          />
+        </Row>
+        <Row label="Role">
+          {controls.canAssign ? (
+            <RoleChanger
+              userId={user.id}
+              userName={user.display_name}
+              currentRoleId={user.role_id}
+              currentRoleName={user.role_name}
+              roles={controls.roles}
+              unavailable={controls.roleUnavailable}
+            />
+          ) : (
+            (user.role_name ?? "No role")
+          )}
+        </Row>
         <Row label="Password">
           {user.must_change_password ? (
             <>
