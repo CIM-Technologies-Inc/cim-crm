@@ -11,7 +11,14 @@ function doneBy(row: AuditRow): string {
 }
 
 function About({ row }: { row: AuditRow }) {
-  if (!row.about_id) return <span className="text-muted">—</span>;
+  // A setting or list item: its name, no link (only users have a page).
+  if (!row.about_id) {
+    return row.about_name ? (
+      <span className="text-ink">{row.about_name}</span>
+    ) : (
+      <span className="text-muted">—</span>
+    );
+  }
   return (
     <Link
       href={`/admin/users/${row.about_id}`}

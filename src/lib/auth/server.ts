@@ -19,6 +19,8 @@ export interface AccountState {
   session_superseded: boolean;
   /** Supabase Auth no longer has this session (migration 18). */
   session_ended: boolean;
+  /** The Idle sign-out setting, in hours (migration 19). */
+  idle_timeout_hours: number | null;
 }
 
 export interface SignedInUser {

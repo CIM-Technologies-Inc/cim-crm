@@ -4,7 +4,8 @@
 // layout and Server Functions enforce the same rules (ERD D9, D16; kickoff §7.1).
 //
 // 1. Refresh the Supabase session cookies.
-// 2. Idle sign-out after IDLE_TIMEOUT_HOURS with no request from the user (OD-6, note A).
+// 2. Idle sign-out after the Idle sign-out setting's hours with no request from the user
+//    (OD-6, note A; Settings & Lists). DEFAULT_IDLE_TIMEOUT_HOURS if it can't be read.
 // 3. End the session of a deactivated account, an expired temporary password, a session that
 //    started before an administrator reset the password, or one Supabase Auth has deleted.
 // 4. Keep a user with a temporary password on "Set your password".
@@ -14,7 +15,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import {
   ACTIVITY_COOKIE_MAX_AGE_SECONDS,
-  IDLE_TIMEOUT_HOURS,
+  DEFAULT_IDLE_TIMEOUT_HOURS,
   LAST_ACTIVITY_COOKIE,
 } from "@/config/session";
 import {
@@ -29,7 +30,13 @@ import { isRecoverySession } from "@/lib/auth/recovery";
 import type { AccountState } from "@/lib/auth/server";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/env";
 
-const IDLE_LIMIT_MS = IDLE_TIMEOUT_HOURS * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+
+/** The idle limit from the setting, or the default if the value is missing or not usable. */
+function idleLimitMs(hours: number | null | undefined): number {
+  const h = typeof hours === "number" && Number.isInteger(hours) && hours > 0 ? hours : null;
+  return (h ?? DEFAULT_IDLE_TIMEOUT_HOURS) * HOUR_MS;
+}
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -88,15 +95,18 @@ export async function proxy(request: NextRequest) {
     return path === "/reset-password" ? response : redirect("/reset-password");
   }
 
-  // Idle sign-out. A missing activity cookie next to a session counts as expired.
+  // Idle sign-out, part 1. A missing activity cookie next to a session counts as expired.
   const last = Number(request.cookies.get(LAST_ACTIVITY_COOKIE)?.value);
-  if (!Number.isFinite(last) || last <= 0 || Date.now() - last > IDLE_LIMIT_MS) {
-    return endSession("session_expired");
-  }
+  if (!Number.isFinite(last) || last <= 0) return endSession("session_expired");
 
-  // Account state: works for a user who still has a temporary password.
+  // Account state: works for a user who still has a temporary password. It also carries the
+  // Idle sign-out setting, so the setting costs no extra database call.
   const { data: state, error } = await supabase.rpc("my_account_state").maybeSingle<AccountState>();
   if (error || !state) return endSession("error");
+  // Idle sign-out, part 2: compared with the setting.
+  if (Date.now() - last > idleLimitMs(state.idle_timeout_hours)) {
+    return endSession("session_expired");
+  }
   if (state.status !== "active") return endSession("deactivated");
   // An administrator reset the password after this session started (migrations 15, 18).
   if (state.session_superseded) return endSession("password_reset_by_admin");

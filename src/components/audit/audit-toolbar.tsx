@@ -66,14 +66,14 @@ export function AuditToolbar({ query }: { query: AuditQuery }) {
           </Select>
         </Field>
       </div>
-      <Field id="ch-about" label="About user">
+      <Field id="ch-about" label="About">
         <input
           id="ch-about"
           name="about"
           type="search"
           defaultValue={query.about}
           maxLength={100}
-          placeholder="Name or email"
+          placeholder="User, setting or list item"
           className={controlClass}
         />
       </Field>

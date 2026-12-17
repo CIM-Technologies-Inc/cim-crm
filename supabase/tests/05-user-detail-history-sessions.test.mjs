@@ -409,10 +409,11 @@ test("User page, change history search and session state", async (tt) => {
     JSON.stringify(r),
   );
   await ok(
-    "my_account_state has the session columns",
+    "my_account_state has the session columns and the idle sign-out",
     Array.isArray(r) &&
       Object.keys(r[0]).sort().join(",") ===
-        "must_change_password,session_ended,session_superseded,status,temp_password_expired" &&
+        "idle_timeout_hours,must_change_password,session_ended,session_superseded,status,temp_password_expired" &&
+      r[0].idle_timeout_hours === 8 &&
       r[0].session_ended === false,
     Array.isArray(r) && Object.keys(r[0]).join(","),
   );

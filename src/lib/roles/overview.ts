@@ -34,10 +34,12 @@ const MODULE_LABELS: Record<string, string> = {
   users: "Users",
   roles: "Roles",
   audit_logs: "Change history",
+  settings: "Settings",
+  lists: "Lists",
 };
 
 // Areas in the order the Administration menu shows them; anything new goes last.
-const MODULE_ORDER = ["users", "roles", "audit_logs"];
+const MODULE_ORDER = ["users", "roles", "audit_logs", "settings", "lists"];
 // Within an area, the usual order of actions.
 const ACTION_ORDER = ["view", "create", "update", "assign", "deactivate"];
 
@@ -50,6 +52,9 @@ export const PERMISSION_LABELS: Record<string, string> = {
   "roles.view": "View roles and permissions",
   "roles.assign": "Change a user's role",
   "audit_logs.view": "View the change history",
+  "settings.view": "View settings and lists",
+  "settings.update": "Change and restore settings",
+  "lists.update": "Add, rename, retire and restore list items",
 };
 
 const rank = (list: string[], value: string) => {

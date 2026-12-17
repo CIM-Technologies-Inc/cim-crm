@@ -144,7 +144,7 @@ export function SelectField({
   );
 }
 
-function FieldError({ id, error }: { id: string; error?: string }) {
+export function FieldError({ id, error }: { id: string; error?: string }) {
   if (!error) return null;
   return (
     <p id={id} className="text-sm font-medium text-danger">

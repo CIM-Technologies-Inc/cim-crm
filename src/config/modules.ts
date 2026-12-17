@@ -201,9 +201,9 @@ export const MODULES = [
     group: "Administration",
     path: "/admin/settings",
     icon: "settings",
-    status: "coming_soon",
-    permission: null, // OD-41: interim choice, as kickoff §8.2 says
-    description: "Manage business rules and editable lists.",
+    status: "available",
+    permission: "settings.view", // OD-41: hidden from users without it since migration 19
+    description: "Change system settings and the editable lists.",
   },
 ] as const satisfies readonly ModuleEntry[];
 

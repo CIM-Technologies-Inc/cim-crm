@@ -51,8 +51,8 @@ test("Accounts, admin functions, the access token hook and the seed", async (tt)
     `select (select count(*) from public.roles)::int r, (select count(*) from public.permissions)::int p, (select count(*) from public.role_permissions)::int rp`,
   );
   await ok(
-    "Seed: 6 roles, 7 permissions, 7 Administrator grants",
-    JSON.stringify(counts[0]) === '{"r":6,"p":7,"rp":7}',
+    "Seed: 6 roles, 10 permissions (7 + 3 from migration 19), 10 Administrator grants",
+    JSON.stringify(counts[0]) === '{"r":6,"p":10,"rp":10}',
     JSON.stringify(counts),
   );
   await db.exec(
@@ -69,7 +69,7 @@ test("Accounts, admin functions, the access token hook and the seed", async (tt)
   );
   await ok(
     "Seed is safe to re-run (no duplicates)",
-    JSON.stringify(counts2[0]) === '{"r":6,"p":7,"rp":7}',
+    JSON.stringify(counts2[0]) === '{"r":6,"p":10,"rp":10}',
     JSON.stringify(counts2),
   );
   const ADMIN_ROLE = await role("administrator"),
