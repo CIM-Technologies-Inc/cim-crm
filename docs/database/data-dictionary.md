@@ -1,9 +1,9 @@
-# M1A Data Dictionary (DRAFT, for review)
+# M1A Data Dictionary
 
 | | |
 |---|---|
-| Scope | §1–§9: the base-system tables in the `public` schema (full detail), plus the parts of `auth.users` CIM CRM relies on. §10: **DRAFT** future entities, purpose and key fields only |
-| Status | **Draft v3 (2026-12-14), awaiting developer review. No schema has been applied.** v3 adds the §10 draft (kickoff §5.4) and the 24-hour temporary-password expiry (`profiles.temp_password_set_at`, four functions, one audit event; ERD D16) |
+| Scope | §1–§9: the base-system tables in the `public` schema (full detail), plus the parts of `auth.users` and `auth.sessions` CIM CRM relies on. §10: **DRAFT** future entities, purpose and key fields only. §11: Settings & Lists (built) |
+| Status | **v4 (2026-12-18). Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`). v4 adds §11 Settings & Lists (migration 19, built ahead of kickoff §4.2 by the product owner's decision, OD-45), the functions from migrations 14–19 (§8), the new change-history events (§7.1) and `auth.sessions` (§1). The v4 additions need the team's review |
 | Database | Supabase PostgreSQL |
 | Conventions | snake_case table and column names (kickoff §5.1); UUID primary keys from `gen_random_uuid()`; all timestamps `timestamptz` in UTC, shown in Asia/Manila (company-standards §4); `created_at` / `updated_at` maintained by a shared `set_updated_at()` trigger |
 
@@ -23,6 +23,8 @@ CIM CRM never writes these columns with SQL. It changes them through the Supabas
 | `raw_app_meta_data -> 'crm_provisioning'` | `{actor_id, display_name, role_id, request_id}` set by the server's `createUser` call. Read **once**, by the before-update trigger that sets the account up (ERD D6), then removed. Users cannot write `app_metadata` |
 | `last_sign_in_at` | Optional "last sign-in" column in User Management, read by a server-side function only |
 | `banned_until` | Set through the Admin API on deactivation (cleared on reactivation), so Auth itself refuses sign-in and token refresh |
+
+`auth.sessions` (also Supabase-owned): only `id`, `user_id` and `created_at` are read, by `private.session_state` and the access token hook, to tell whether the caller's session still exists and when it started (ERD D19). Nothing else is read or written.
 
 ---
 
@@ -78,7 +80,7 @@ Seed rows: `administrator` (Administrator), `marketing_manager` (Marketing Manag
 | `description` | text | NN | (none) | Plain-language meaning shown on Roles & Permissions |
 | `created_at` | timestamptz | NN | `now()` | |
 
-Seed rows (kickoff §6.1): `users.view`, `users.create`, `users.update`, `users.deactivate`, `roles.view`, `roles.assign`, `audit_logs.view`. Each later module adds its own keys (for example `campaigns.view`) as new rows (kickoff §4.3).
+Seed rows (kickoff §6.1): `users.view`, `users.create`, `users.update`, `users.deactivate`, `roles.view`, `roles.assign`, `audit_logs.view`. Migration 19 adds `settings.view`, `settings.update` and `lists.update` (§11). Each later module adds its own keys (for example `campaigns.view`) as new rows (kickoff §4.3).
 
 ## 5. `role_permissions`
 
@@ -143,6 +145,9 @@ Immutability: ERD D11. **Never stored:** passwords (temporary or own), tokens, r
 | ~~`auth.temporary_password_expired`~~ | (none) | **Not recorded in `audit_logs`** (changed 2026-12-14). The hook refuses the session, but Supabase Auth may roll back the hook's transaction, so a row written there could be lost. Refused sign-ins are kept in Supabase Auth's own logs (OD-14). The sign-in page shows the expired message | (none) | (none) |
 | `auth.password_reset_requested` | system | Reset email sent to an **eligible** account (nothing is logged for unknown emails). The server checks the account is active before asking Supabase to send the email | `auth.users` update trigger, when Supabase Auth records that a recovery email was sent (`recovery_sent_at` changes; **verified in Slice B tests**) | (none). No anonymous client access to the change history is needed |
 | `auth.password_reset_completed` | user | Reset completed through the "Set new password" page | server action → `log_audit_event()` | (none). Adds context to the `user.password_changed` row the trigger already wrote |
+| `setting.changed` / `setting.restored` | user | A setting changed, or an earlier value was restored (migration 19). `resource_type = 'setting'` | `update_setting` / `restore_setting_version` | value from/to |
+| `list_item.created` / `list_item.updated` | user | A list item was added, or its name or code changed. `resource_type = 'list_item'` | `create_list_item` / `update_list_item` | name and code from/to (only the fields that changed) |
+| `list_item.retired` / `list_item.restored` | user | A list item was retired or brought back | `retire_list_item` / `restore_list_item` | the item's name |
 
 Password events written by the trigger cannot be skipped. A user who changes their password directly through the Auth API, outside our pages, is still recorded and still has the flag cleared. Failed sign-ins are not copied into `audit_logs`; Supabase Auth keeps its own logs (OD-14).
 
@@ -156,10 +161,10 @@ Password events written by the trigger cannot be skipped. A user who changes the
 | `has_permission(p_key text)` | definer, stable | `current_user_can_act()` + current, active role grants `p_key`. Used by RLS and RPCs |
 | `user_has_permission(p_user uuid, p_key text)` | definer, stable, **not granted to clients** | Same check for a given user; used by the provisioning trigger to re-check the creating actor |
 | `my_permissions()` | definer, stable | Caller's permission keys, for showing or hiding UI (not a security boundary) |
-| `temporary_password_lifetime()` | invoker, stable | **The single source of the temporary-password lifetime**: `interval '24 hours'` now (OD-12). When the Settings module exists, only this function's body changes, to read the Settings table |
+| `temporary_password_lifetime()` | invoker, stable | **The single source of the temporary-password lifetime** (OD-12). Since migration 19 it reads the **Temporary password expiry** setting (default 24 hours) |
 | `temporary_password_expired(p_user uuid)` | definer, stable, **not granted to clients** | True when the user still has a temporary password and it is older than the lifetime. Used by the hook and `my_account_state()` |
-| `my_account_state()` | definer, stable | The caller's own `status`, `must_change_password` and temporary-password-expired flag. Used by proxy to route to "Set your password" or end the session. Works without `current_user_can_act()`, like reading one's own profile |
-| `custom_access_token_hook(event jsonb)` | definer, **granted to `supabase_auth_admin` only** | Supabase Auth hook (ERD D16). Returns an error, so no session is issued, when: the account has **no profile**; the profile is **deactivated** (in addition to the Auth ban); or the temporary password has **expired** and `authentication_method` is `password` or `token_refresh`. Allows `recovery`. Writes nothing. Turned on in the dashboard (Authentication › Hooks) for the test and live projects (deployment checklist) |
+| `my_account_state()` | definer, stable | The caller's own `status`, `must_change_password`, temporary-password-expired flag, `session_superseded` and `session_ended` (migrations 15, 18; ERD D19) and `idle_timeout_hours` (the Idle sign-out setting, migration 19). Used by the proxy on every request to route to "Set your password" or end the session. Works without `current_user_can_act()`, like reading one's own profile |
+| `custom_access_token_hook(event jsonb)` | definer, **granted to `supabase_auth_admin` only** | Supabase Auth hook (ERD D16). Returns an error, so no session is issued, when: the account has **no profile**; the profile is **deactivated** (in addition to the Auth ban); or the temporary password has **expired** and `authentication_method` is `password` or `token_refresh`. Allows `recovery`. Since migration 15 it also refuses to refresh a session that started before the current temporary password (ERD D19). Writes nothing. Turned on in the dashboard (Authentication › Hooks) for the test and live projects (deployment checklist) |
 | `assign_user_role(user_id, role_id, request_id)` | definer | `roles.assign`; no self-change; active target role; last-administrator rule; revoke + insert; audit |
 | `deactivate_user(…)` / `reactivate_user(…)` | definer | `users.deactivate`; no self-deactivation (OD-16); last-administrator rule; audit |
 | `update_user_profile(user_id, display_name, request_id)` | definer | `users.update`; audit |
@@ -172,11 +177,17 @@ Password events written by the trigger cannot be skipped. A user who changes the
 | `private.require_auth_user_profile()` | **deferred constraint** trigger, `auth.users` after insert, runs at commit | ERD D6/D7: refuse the whole creation if the new account has no profile by commit (public sign-up, invites, social sign-in) |
 | `public.password_reset_allowed(p_email text)` | definer, stable, **`service_role` only** (migration 13) | Kickoff §7.3: true only when an **active** account has this email. The Forgot password Server Function asks first and calls Supabase Auth only on true, so unknown and deactivated accounts get no email. Returns yes/no only; not callable from browsers (it would reveal which emails have accounts) |
 | `list_users(p_search, p_role_id, p_status, p_sort, p_desc, p_limit, p_offset)` | definer, stable, `authenticated` only (migration 14) | Kickoff §7.4 Users list. Requires `users.view` (checked inside). Search name/email (plain "contains"; `%` and `_` matched literally; max 100 characters), filter by role and status, sort by `name`, `email`, `last_sign_in` or `created`, page size 1-100. Returns the profile fields shown in the list, the current role, `total_count`, and **only `last_sign_in_at` from `auth.users`**. Writes nothing |
+| `get_user_detail(p_user_id)` | definer, stable, `authenticated` only (migration 15) | User page. Requires `users.view`. One user's profile, current role, who created or deactivated them, and **only `last_sign_in_at` from `auth.users`** |
+| `list_user_history(p_user_id, p_kind, p_limit, p_offset)` | definer, stable, `authenticated` only (migrations 15–17) | Recent activity on the user page. Requires `audit_logs.view`. `p_kind`: `all`, `changes` (`user.*`) or `sign_ins` (`auth.*`); page size 1–100. Returns the stored summary and a readable detail, never `metadata` or `request_id` |
+| `list_audit_logs(p_from, p_to, p_tz, p_event, p_about, p_actor, p_limit, p_offset)` | definer, stable, `authenticated` only (migrations 17, 19) | Change History screen. Requires `audit_logs.view`. Date range as calendar days in the reader's time zone (checked against `pg_timezone_names`); event: a group (`changes`, `sign_ins`, `settings`, `lists`) or one action; "about" matches a user's name or email, a setting's name or a list item's name; "done by" matches the actor; plain "contains" search, max 100 characters; page size 1–100. `about_id` is set for users only (the screen links it to the user page) |
+| `private.audit_detail(p_action, p_changes)` | invoker, stable, not granted to clients (migrations 17, 19) | The short readable detail shown next to a change, for example "Marketing Staff → Marketing Manager", "8 → 10" or "Acme → Acme Corp" |
+| `private.session_predates_temp_password(p_user, p_session)` | invoker, stable, not granted to clients (migration 15) | Used by the access token hook: true when the session started before the user's current temporary password (ERD D19) |
+| `private.session_state(p_user, p_session, p_issued_at)` | invoker, stable, not granted to clients (migration 18) | `ok`, `superseded` (the session, or the token if Supabase already deleted the session, is older than the current temporary password) or `ended` (the session no longer exists). Used by `my_account_state()` |
 | `private.handle_auth_user_updated()` | trigger, `auth.users` update | ERD D8: email sync. Own password change → clear the flag and `temp_password_set_at`, set `password_changed_at`, audit. Administrator reset → set the flag and a new `temp_password_set_at`, audit. Recovery email sent → `auth.password_reset_requested` |
 
 All functions set `search_path = ''` and use schema-qualified names. `EXECUTE` is revoked from `public`/`anon` and granted only where needed.
 
-**Schemas.** Functions that clients never call directly live in the **`private`** schema, which the Supabase Data API does not expose and client roles cannot use: `set_updated_at`, `prevent_audit_log_change`, `write_audit`, `user_has_permission`, `assert_admin_remains`, `temporary_password_lifetime`, `temporary_password_expired`, and the `auth.users` trigger functions. Functions that clients or RLS policies call stay in `public`. Supabase grants `EXECUTE` on new `public` functions and `ALL` on new `public` tables to client roles by default, so every migration revokes them explicitly.
+**Schemas.** Functions that clients never call directly live in the **`private`** schema, which the Supabase Data API does not expose and client roles cannot use: `set_updated_at`, `prevent_audit_log_change`, `write_audit`, `user_has_permission`, `assert_admin_remains`, `temporary_password_lifetime`, `temporary_password_expired`, `audit_detail`, `session_predates_temp_password`, `session_state`, the Settings & Lists helpers (§11) and the `auth.users` trigger functions. Functions that clients or RLS policies call stay in `public`. Supabase grants `EXECUTE` on new `public` functions and `ALL` on new `public` tables to client roles by default, so every migration revokes them explicitly.
 
 ## 9. Row Level Security summary
 
@@ -189,8 +200,9 @@ RLS is enabled on every table. There is no `anon` access. Policies require `curr
 | `permissions`, `role_permissions` | `roles.view`; own permission keys via `my_permissions()` | none (migrations only, M1A) |
 | `user_roles` | own rows; all with `users.view` or `roles.view` | none (RPC / trigger only) |
 | `audit_logs` | `audit_logs.view` | none; immutability trigger |
+| `settings`, `setting_versions`, `lists`, `list_items` | `settings.view` (migration 19) | none (RPC only, §11) |
 
-Service-role (server-only) access is used **only** for Auth Admin API calls: `createUser`, `updateUserById` (temporary password, ban/unban) and reading `last_sign_in_at`. It is never used for ordinary table reads or writes. **Migration 7 revokes all table privileges from `service_role`**, so the database enforces this in every environment, whatever the project's default grants (the test project grants none by default; older projects grant all).
+Service-role (server-only) access is used **only** for Auth Admin API calls: `createUser`, `updateUserById` (temporary password, ban/unban) and reading `last_sign_in_at`. It is never used for ordinary table reads or writes. **Migrations 7 and 19 revoke all table privileges from `service_role`**, so the database enforces this in every environment, whatever the project's default grants (the test project grants none by default; older projects grant all).
 
 The last-administrator rule (`assert_admin_remains`) counts every **active** user whose current, active role grants `roles.assign`, including one who has not yet changed a temporary password, so a newly created Administrator can take over.
 
@@ -204,20 +216,18 @@ Conventions every entity would follow: a UUID `id`, `created_at`/`updated_at`, a
 
 ### 10.1 Settings and lists
 
+**Built** (migration 19): settings with versions, and the editable lists, are no longer draft. See §11. Brands, channels, industries, reasons, campaign types and currencies are **items of one shared list table**, not separate tables (ERD D18).
+
+Still draft, added when their module needs them:
+
 | Entity | Purpose | Key fields |
 |---|---|---|
-| `settings` | Business rules and configuration values | key, module, value, allowed range |
-| `setting_versions` | History of each setting, so a value can be restored | setting, version, value, changed by |
-| `brands` | Brand list, with brand groups | name, parent brand, active |
-| `channels` | Marketing channels | name, active |
-| `industries` | Industry list for accounts | name, active |
-| `reasons` | Reasons for disqualification, rejection, loss and overrides | category, label, active |
-| `campaign_types` | Campaign type list | name, active |
-| `currencies` | Currencies in use, with PHP as the base | code, is base |
+| brand groups | Brands grouped under a parent brand | a parent link on brand items, or a link table |
 | `lead_sources` *(candidate)* | Sources within a channel | channel, name, active |
 | `lead_stages` *(candidate)* | Configurable lead statuses | code, name, marketing or sales side, order, closed |
 | `products` *(candidate)* | Products per brand | brand, name, active |
 | `currency_rates` *(candidate)* | Monthly rate to PHP | currency, month, rate |
+| reason categories | Which reasons apply to disqualification, rejection, loss or overrides | category per reason item |
 
 ### 10.2 Planning
 
@@ -330,3 +340,90 @@ Conventions every entity would follow: a UUID `id`, `created_at`/`updated_at`, a
 | `document_sequences` *(candidate)* | Running business numbers issued by the database | document type, year, last number |
 | `attachments` *(candidate)* | Files attached to any record | record type and ID, file name, storage path, uploaded by |
 | `import_jobs`, `import_job_errors` *(candidate)* | Bulk imports and their row errors | record type, column mapping, status, rows total and failed, started by; row, error |
+
+---
+
+## 11. Settings and lists (built, migration 19)
+
+Built ahead of kickoff §4.2 by the product owner's decision on 2026-12-17 (OD-45; ERD D17, D18). RLS: read with `settings.view`; no client writes (§9). Every change writes a change-history row (§7.1).
+
+### 11.1 `settings`
+
+| Column | Type | Null | Default | Constraints / notes |
+|---|---|---|---|---|
+| `id` | uuid | NN | `gen_random_uuid()` | **PK** |
+| `key` | text | NN | (none) | **UK**. `CHECK (key ~ '^[a-z][a-z_]*(\.[a-z][a-z_]*)+$')`, e.g. `session.idle_timeout_hours`. Stable; code refers to settings by key |
+| `name` | text | NN | (none) | Shown on the Settings page. `CHECK (char_length(btrim(name)) BETWEEN 1 AND 100)` |
+| `description` | text | null | (none) | What the setting does |
+| `value_type` | text | NN | (none) | `CHECK (value_type IN ('integer'))`. More types are added with the first setting that needs one |
+| `value` | jsonb | NN | (none) | The current value, checked against `value_type` and the range |
+| `unit` | text | null | (none) | e.g. `hours` |
+| `min_value` / `max_value` | numeric | null | (none) | Allowed range. `CHECK (min_value <= max_value)` when both are set |
+| `sort_order` | smallint | NN | `0` | Display order |
+| `created_at` / `updated_at` | timestamptz | NN | `now()` | `updated_at` trigger-maintained |
+| `updated_by` | uuid | null | (none) | **FK →** `profiles.id`. Null until first changed |
+
+Seed rows:
+
+| `key` | Name | Default | Allowed | Read by |
+|---|---|---|---|---|
+| `session.idle_timeout_hours` | Idle sign-out | 8 hours | 1–24 (*proposed*) | `my_account_state()` → proxy (OD-6) |
+| `auth.temporary_password_lifetime_hours` | Temporary password expiry | 24 hours | 1–72 (*proposed*) | `temporary_password_lifetime()` (OD-12). A change also applies to temporary passwords already given out |
+
+### 11.2 `setting_versions`
+
+| Column | Type | Null | Default | Constraints / notes |
+|---|---|---|---|---|
+| `id` | uuid | NN | `gen_random_uuid()` | **PK** |
+| `setting_id` | uuid | NN | (none) | **FK →** `settings.id` `ON DELETE RESTRICT` |
+| `value` | jsonb | NN | (none) | The value from this version on |
+| `previous_value` | jsonb | null | (none) | Null for the starting value |
+| `change_kind` | text | NN | (none) | `CHECK (change_kind IN ('initial','changed','restored'))` |
+| `restored_from` | uuid | null | (none) | **FK →** `setting_versions.id`. `CHECK ((change_kind = 'restored') = (restored_from IS NOT NULL))` |
+| `changed_at` | timestamptz | NN | `clock_timestamp()` | |
+| `changed_by` | uuid | null | (none) | **FK →** `profiles.id`. Null for the starting value |
+
+Index: `(setting_id, changed_at DESC)`. The newest row is the current value.
+
+### 11.3 `lists`
+
+| Column | Type | Null | Default | Constraints / notes |
+|---|---|---|---|---|
+| `key` | text | NN | (none) | **PK**. `CHECK (key ~ '^[a-z][a-z_]{1,49}$')` |
+| `name` | text | NN | (none) | `CHECK (char_length(btrim(name)) BETWEEN 1 AND 100)` |
+| `description` | text | null | (none) | |
+| `sort_order` | smallint | NN | `0` | |
+| `created_at` | timestamptz | NN | `now()` | |
+
+Seed rows: `brands`, `channels`, `industries`, `reasons`, `campaign_types`, `currencies`. A new list is a row added by migration.
+
+### 11.4 `list_items`
+
+| Column | Type | Null | Default | Constraints / notes |
+|---|---|---|---|---|
+| `id` | uuid | NN | `gen_random_uuid()` | **PK** |
+| `list_key` | text | NN | (none) | **FK →** `lists.key` `ON DELETE RESTRICT` |
+| `name` | text | NN | (none) | Trimmed, 1–100 characters. **Unique in its list ignoring case, retired items included** (index on `(list_key, lower(name))`) |
+| `code` | text | null | (none) | Optional short code (e.g. a currency code). Trimmed, 1–20 characters; unique in its list ignoring case when given |
+| `status` | text | NN | `'active'` | `CHECK (status IN ('active','retired'))` |
+| `retired_at` | timestamptz | null | (none) | `CHECK ((status = 'retired') = (retired_at IS NOT NULL))` |
+| `retired_by` | uuid | null | (none) | **FK →** `profiles.id` |
+| `created_at` / `updated_at` | timestamptz | NN | `now()` | `updated_at` trigger-maintained |
+| `created_by` / `updated_by` | uuid | null | (none) | **FK →** `profiles.id` |
+
+Unique key `(list_key, id)`: a later table links to an item with a two-column foreign key (for example `brand_list text CHECK (brand_list = 'brands')` plus `brand_id`), so the database refuses an item from another list. Items are retired, never deleted.
+
+### 11.5 Functions
+
+| Function | Security | Purpose |
+|---|---|---|
+| `list_settings()` | definer, stable, `authenticated` | Requires `settings.view`. Every setting with the name of who last changed it |
+| `list_setting_history(p_setting_id, p_limit, p_offset)` | definer, stable, `authenticated` | Requires `settings.view`. A setting's versions, newest first, with who changed each and which is current; page size 1–100 |
+| `update_setting(p_setting_id, p_value, p_request_id)` | definer, `authenticated` | Requires `settings.update`. Checks the type and range (`22023` if outside it), saves the value and a version, writes `setting.changed`. Returns false and writes nothing when the value is already current |
+| `restore_setting_version(p_version_id, p_request_id)` | definer, `authenticated` | Requires `settings.update`. Puts an earlier version's value back, checked against **today's** range, as a new `restored` version; writes `setting.restored` |
+| `list_lists()` | definer, stable, `authenticated` | Requires `settings.view`. Each list with its number of active and retired items |
+| `create_list_item(p_list_key, p_name, p_code, p_request_id)` | definer, `authenticated` | Requires `lists.update`. Trims and checks the name and code; `23505` if the name or code is taken in that list; writes `list_item.created` |
+| `update_list_item(p_item_id, p_name, p_code, p_request_id)` | definer, `authenticated` | Requires `lists.update`. Rename or change the code, same checks; returns false when nothing changed; writes `list_item.updated` |
+| `retire_list_item(p_item_id, p_request_id)` / `restore_list_item(…)` | definer, `authenticated` | Requires `lists.update`. Returns false when the item already has that status; writes `list_item.retired` / `list_item.restored` |
+| `private.setting_integer(p_key, p_fallback)` | invoker, stable, not granted to clients | A whole-number setting, or the fallback if it is missing or unreadable. Used by `temporary_password_lifetime()` and `my_account_state()` |
+| `private.apply_setting(…)`, `private.check_list_item(…)`, `private.set_list_item_status(…)` | not granted to clients | Shared steps of the functions above |

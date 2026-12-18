@@ -1,4 +1,4 @@
-# M1A Permission Matrix (DRAFT, for review)
+# M1A Permission Matrix
 
 | | |
 |---|---|
@@ -6,6 +6,7 @@
 | Sources | Kickoff (2026-12-14) §2.2, §6, §7.4, §9; Proposal §13.1 (background) |
 | Rule | Code checks **permission keys only**, never role keys or names. This matrix is data (`role_permissions` seed) and can change without code changes |
 | v2 change | `users.invite` → `users.create`; temporary-password reset added under `users.update` (OD-25) |
+| v3 change (2026-12-18) | `settings.view`, `settings.update` and `lists.update` added with Settings & Lists (migration 19, OD-45), Administrator only. **Needs the team's review** |
 
 ## 1. Permissions and what each one allows
 
@@ -18,6 +19,9 @@
 | `roles.view` | See roles and which permissions each role grants | Administration › Roles & Permissions (view only) |
 | `roles.assign` | Change another user's role (choosing the role when creating a user is covered by `users.create`; see OD-19) | User detail |
 | `audit_logs.view` | See the change history for users and access | Administration › Change History; history tab on User detail |
+| `settings.view` | See the settings, their history, and the editable lists. Also shows the Settings & Lists menu item (OD-41) | Administration › Settings & Lists |
+| `settings.update` | Change a setting within its allowed range, and restore an earlier value | Settings & Lists › Settings |
+| `lists.update` | Add, rename, retire and restore list items | Settings & Lists › Lists |
 
 **Baseline for every active user, with no permission needed:** sign in and out, set own password (forced first change), reset own password by email, read own profile, own role and own permission list.
 **While `must_change_password` is true:** only the "Set your password" page, reading their own profile, and sign-out. Everything else is refused by the database (ERD D9).
@@ -35,15 +39,19 @@
 | `roles.view` | ✅ | ❌ ❓ | ❌ | ❌ ❓ | ❌ | ❌ ❓ |
 | `roles.assign` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `audit_logs.view` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ ❓ |
+| `settings.view` | ✅ | ❌ ❓ | ❌ | ❌ | ❌ | ❌ |
+| `settings.update` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `lists.update` | ✅ | ❌ ❓ | ❌ | ❌ | ❌ | ❌ |
 
 - **Administrator: confirmed** by kickoff §2.2 ("Seed full permissions for the Administrator only") and Proposal §13.1.
 - **The other five roles get nothing for now** until the team approves otherwise (kickoff §2.2). They exist, are active, and can be assigned. Tests with a test account for each role confirm that the five roles get **no** admin access: admin pages are hidden from them and refused (kickoff §9).
 - The ❓ cells are **questions, not proposals.** Nothing in the source documents grants them.
+- **Settings & Lists (v3):** the proposal's role table (§13) says the Marketing Manager "changes marketing rules (such as alert timings, scoring, and lists)", and §14 "Lists and Settings" asks who maintains the lists and who may change business rules. Hence the ❓ for the Marketing Manager on `settings.view` and `lists.update`. Changing system settings (`settings.update`) stays with the Administrator (§13: "Manages users, roles, system settings").
 - The updated proposal gives the Marketing Manager rights over **workflows and approval rules** "within the limits set by the Administrator" (DP-33) and lets Marketing Staff **export their own leads** (DP-15). Those permissions are added with their modules and are **not** seeded now (kickoff §2.2).
 
 ### Where the application checks permissions
 
-- **Pages:** each admin page calls `can(<key>)` on the server (`src/lib/authorization/server.ts`). Without the permission it shows "You don't have access to this page" (`NoAccess`), whatever the URL. Users: `users.view`; Roles & Permissions: `roles.view`; Change History: `audit_logs.view`.
+- **Pages:** each admin page calls `can(<key>)` on the server (`src/lib/authorization/server.ts`). Without the permission it shows "You don't have access to this page" (`NoAccess`), whatever the URL. Users: `users.view`; Roles & Permissions: `roles.view`; Change History: `audit_logs.view`; Settings & Lists: `settings.view`.
 - **Actions:** Server Functions call `requirePermission(<key>)` before doing anything.
 - **Menu:** items without the permission are hidden. This is convenience only, not a control.
 - **Database:** RLS and the RPCs check the same keys again (section 3), so a missed check in the app still cannot expose data.
@@ -64,4 +72,6 @@
 | A user cannot deactivate themselves | **Proposed** (OD-16) | `deactivate_user` rejects self |
 | An Administrator cannot reset their own temporary password (uses Forgot password instead) | **Proposed** (OD-26) | `begin_temporary_password_reset` rejects self |
 | A retired role cannot be newly assigned and grants nothing | **Proposed** | `has_permission` ignores inactive roles; RPCs reject them |
+| A setting can only be set within its allowed range | **Proposed ranges** (OD-45) | `update_setting` / `restore_setting_version` check the range; no client write access to `settings` |
+| List items are retired, never deleted, and names are unique within a list | **Proposed** (OD-45) | No delete function; unique indexes; no client write access to `list_items` |
 | When delegated, an actor can only assign roles whose permissions they hold themselves | **Not in M1A** (OD-19) | Not needed while only the Administrator holds `users.create` / `roles.assign` |

@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | Draft v3 (2026-12-14), for review. Replaces `erd-system.md` (v1, 2026-12-11) |
+| Status | Draft v4 (2026-12-18), for review. v4: **group 1, Settings and lists, is now built** (migration 19, ahead of kickoff §4.2 by the product owner's decision, OD-45), with one shared table for every list. Replaces `erd-system.md` (v1, 2026-12-11) |
 | Sources | Kickoff (2026-12-14) §2.1, §5.1, §5.2; Proposal (background only) |
-| Built now | **Only the base system (section 1).** Nothing in section 2 gets a table, migration, form or sample data now (kickoff §1, §4.2) |
+| Built now | **The base system and Settings & Lists (section 1).** Nothing else in section 2 gets a table, migration, form or sample data now (kickoff §1, §4.2) |
 | Related | [erd.md](erd.md) (base system, full detail), [data-dictionary.md](data-dictionary.md) §10 (purpose and key fields of each draft entity), [../decisions/open-decisions.md](../decisions/open-decisions.md) |
 
 ### Changes from v1
@@ -30,9 +30,9 @@
 
 ---
 
-## 1. Base system (final, built now)
+## 1. Base system and Settings & Lists (built)
 
-Six tables, designed in full in [erd.md](erd.md). `auth.users` belongs to Supabase Auth.
+Ten tables, designed in full in [erd.md](erd.md): the six base-system tables, plus `settings`, `setting_versions`, `lists` and `list_items` (ERD D17, D18). `auth.users` belongs to Supabase Auth.
 
 ```mermaid
 erDiagram
@@ -42,12 +42,15 @@ erDiagram
     roles ||--o{ role_permissions : "grants"
     permissions ||--o{ role_permissions : "is granted by"
     profiles |o--o{ audit_logs : "acts in"
+    settings ||--o{ setting_versions : "history and restore"
+    lists ||--o{ list_items : "contains"
 ```
 
 How the draft connects to the base system:
 - **Owners and creators.** Every draft entity with an owner, creator, assignee, approver or recipient links to `profiles.id`. Those links appear in the diagrams below as `profiles`.
 - **Audited changes.** Every audited change writes to `audit_logs`, using `resource_type` plus `resource_id`. These links are generic, so the diagrams don't draw them.
 - **Approver roles.** Approval rules can name a role from `roles`.
+- **List values.** In the diagrams below, `brands`, `channels`, `industries`, `reasons`, `campaign_types` and `currencies` stand for **items of the built `list_items` table** in that list. A draft table links to one with a two-column foreign key, `(list_key, id)`, so the database refuses an item from the wrong list (ERD D18).
 
 ---
 
@@ -62,7 +65,7 @@ An arrow means "refers to".
 ```mermaid
 flowchart LR
     BASE["Base system (built)<br/>profiles · roles · audit_logs"]
-    G1["1 Settings and lists"]
+    G1["1 Settings and lists (built)"]
     G2["2 Planning"]
     G3["3 Campaigns"]
     G4["4 Online forms"]
@@ -98,21 +101,20 @@ flowchart LR
 
 ### 2.1 Settings and lists
 
+**Built** (section 1). `settings` and `setting_versions` hold the settings; the brand, channel, industry, reason, campaign type and currency lists are items of `list_items`. Changed from v3, where each list was its own table: one table means one screen and one set of functions for every list, and a new list is one row of data.
+
+Still draft, added when their module needs them:
+
 ```mermaid
 erDiagram
-    settings ||--o{ setting_versions : "history and restore"
-    profiles ||--o{ setting_versions : "changed by"
     brands |o--o{ brands : "brand group"
     brands ||--o{ products : "offers (candidate)"
     channels ||--o{ lead_sources : "contains (candidate)"
     currencies ||--o{ currency_rates : "monthly rate (candidate)"
-    industries
-    reasons
-    campaign_types
     lead_stages
 ```
 
-Lists are data. They are deactivated, never deleted. `lead_stages` (candidate) is used by group 6.
+Lists are data. Items are retired, never deleted. A brand group could be a parent link on brand items or a link table; that is decided with Campaigns. `lead_stages` (candidate) is used by group 6.
 
 ### 2.2 Planning
 
@@ -343,7 +345,7 @@ These are recorded in [open-decisions.md](../decisions/open-decisions.md) (kicko
 
 ## 5. Effect on the base system
 
-None of the draft changes the base-system design:
+None of the draft changes the base-system design (Settings & Lists, now built, was designed to serve it):
 - every draft entity can reference `profiles.id` for owners and actors;
 - `audit_logs` (generic `resource_type`/`resource_id`) can record events from every group;
 - new modules add permission keys as seed rows (for example `campaigns.view`), with no code change to `can()`;

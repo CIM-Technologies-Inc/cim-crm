@@ -1,8 +1,8 @@
-# Module Registry (DRAFT, for review)
+# Module Registry
 
 | | |
 |---|---|
-| Status | **v1 approved by the team on 2026-12-14** (kickoff §13 review gate). OD-41 to OD-43 remain open with interim choices. Becomes `src/config/modules.ts` in Slice D |
+| Status | **v1 approved by the team on 2026-12-14** (kickoff §13 review gate); built as `src/config/modules.ts`. **v2 (2026-12-18):** Settings & Lists is now available and needs `settings.view` (OD-45), which settles R1 / OD-41. OD-42 and OD-43 remain open with interim choices |
 | Sources | Kickoff (2026-12-14) §4.3, §8.2–§8.5, §9 "Shell and placeholders" |
 | Module list | Taken as written in kickoff §8.2. The team accepted it for now on 2026-12-14 (kickoff §12 item 13) |
 | Rule | **This one file is the only place modules are listed.** Navigation, routes and placeholder pages are generated from it. Adding, renaming, regrouping, hiding or removing a module means editing this file and nothing else |
@@ -49,7 +49,7 @@
 | 15 | `admin_users` | Users | Administration | `/admin/users` | `users` | **available** | `users.view` | Create and manage user accounts. |
 | 16 | `admin_roles` | Roles & Permissions | Administration | `/admin/roles` | `shield-check` | **available** (view only) | `roles.view` | See each role and what it is allowed to do. |
 | 17 | `admin_change_history` | Change History | Administration | `/admin/change-history` | `history` | **available** | `audit_logs.view` | See who changed what, and when. |
-| 18 | `admin_settings` | Settings & Lists | Administration | `/admin/settings` | `settings` | coming_soon | `null` (R1) | Manage business rules and editable lists. |
+| 18 | `admin_settings` | Settings & Lists | Administration | `/admin/settings` | `settings` | **available** (since 2026-12-17, OD-45) | `settings.view` | Change system settings and the editable lists. |
 
 The descriptions are draft wording for the team to correct. They describe purpose only and promise no specific features.
 
@@ -132,7 +132,7 @@ Recorded in [open-decisions.md](../decisions/open-decisions.md): R1 = OD-41, R2 
 
 | # | Question | Interim choice |
 |---|---|---|
-| R1 | **Settings & Lists** sits under Administration, but kickoff §8.2 gives placeholders `permission: null`. That means every user sees an Administration group containing just this placeholder. Kickoff §8.5 says the admin area should be "permission-protected". Should this one entry be hidden from non-admins? No `settings.*` key exists yet, and adding one would be a future-module permission | Follow §8.2 literally (`null`) until the team decides. The page shows no data either way |
+| R1 | **Settings & Lists** sits under Administration, but kickoff §8.2 gives placeholders `permission: null`. That means every user sees an Administration group containing just this placeholder. Kickoff §8.5 says the admin area should be "permission-protected". Should this one entry be hidden from non-admins? No `settings.*` key exists yet, and adding one would be a future-module permission | **Settled 2026-12-17 (OD-45):** the page is built and needs `settings.view`, so it is hidden from users without it |
 | R2 | Should "coming soon" modules be visible to every role, or only to the roles that will use them? This is part of OD-5 (which roles see which modules) | Visible to everyone (`null`), as kickoff §8.2 says |
 | R3 | Icon set: Lucide (`lucide-react`), which is free, widely used with Tailwind, and has every icon above. The icon names will be checked when the project is set up | Lucide |
 | R4 | Home address: `/home`, with `/` redirecting to it, or Home at `/` | `/home` (matches the `home/` folder in kickoff §3.1); `/` redirects |

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Last updated | 2026-12-14: recorded the team's answers of 2026-12-14; follows the kickoff of 2026-12-14. The Sprint Plan is no longer a source |
+| Last updated | 2026-12-18: added OD-45 (Settings & Lists built ahead of kickoff §4.2) and OD-46 (backup schedule and retention); OD-41 settled; section D now describes the built settings. 2026-12-14: recorded the team's answers of 2026-12-14; follows the kickoff of 2026-12-14. The Sprint Plan is no longer a source |
 | Status values | **Decided**: answered; change only by a new decision. **Interim (accepted)**: the team accepted the temporary choice on 2026-12-14; it stays reversible and isolated in one place, and can be revisited. **Open**: still needs an answer |
 | Numbering | IDs stay stable and are never reused. The kickoff's §12 items map to IDs as shown in section A. Closed items stay listed for traceability |
 
@@ -60,6 +60,8 @@
 | OD-25 | Which permission allows **Reset temporary password**? | Interim (accepted) | `users.update` |
 | OD-26 | Can an Administrator reset their **own** temporary password from User Management? | Interim (accepted) | No; use Forgot password |
 | OD-44 | Develop with a local Supabase (needs Docker Desktop) or directly against the test project? | **Decided** 2026-12-14 (team) | **Against the test project, no Docker.** Docker is a developer-laptop tool only and never part of the deployed system (Vercel + Supabase). Migrations are applied to the test project with the Supabase CLI and fixed forward. The database password stays out of `.env.local` and is typed only when the CLI asks. Docker can be added later if needed |
+| OD-45 | Build Settings & Lists (tracker M1-7, M1-8) now, although kickoff §4.2 says "do not build now"? | **Decided** 2026-12-17 (product owner), **for the team's review** | **Built ahead of plan, with defaults that can be changed later as data** (migration 19; ERD D17, D18): two settings only, Idle sign-out (8 h) and Temporary password expiry (24 h), each with history and restore; six lists (Brands, Channels, Industries, Reasons, Campaign types, Currencies), **empty** for the team to fill; items retired, never deleted, names unique per list; alphabetical order; Administrator only (`settings.view`, `settings.update`, `lists.update`). **Still to confirm:** the allowed ranges, idle sign-out **1–24 hours** and temporary password **1–72 hours** (proposed by the developer); whether the Marketing Manager also maintains lists (proposal §13, §14 "Lists and Settings"). No other module is built ahead |
+| OD-46 | Automatic backups (OD-10 note B, tracker M1-3): how often, and how long is each backup kept? | Open | No interim choice: a retention period needs business and DPO approval (OD-8). Until decided, no automatic export runs; the schema can always be rebuilt from the migrations |
 
 ## C. Questions from the whole-system draft ERD (kickoff §12 item 14) and the module registry
 
@@ -77,20 +79,20 @@ None of these affects what is built now. The draft ERD Q numbers and registry R 
 | OD-38 | ERD Q8 | Sync log and retry queue: separate or one record with a status? Real-time or scheduled sync (Proposal DP-27)? | Open |
 | OD-39 | ERD Q9 | What does a retention review cover: single records or whole data categories? | Open |
 | OD-40 | ERD Q10 | Keep or drop each candidate entity in the draft ERD §2.13? | Open |
-| OD-41 | Registry R1 | Should the **Settings & Lists** placeholder be hidden from non-admins? Kickoff §8.2 gives placeholders `permission: null`; §8.5 says the admin area is permission-protected | Open. Interim: `null`, as §8.2 says |
+| OD-41 | Registry R1 | Should the **Settings & Lists** placeholder be hidden from non-admins? Kickoff §8.2 gives placeholders `permission: null`; §8.5 says the admin area is permission-protected | **Settled 2026-12-17 by OD-45:** the page is built and needs `settings.view`, so the menu item is hidden from users without it |
 | OD-42 | Registry R3 | Icon set: Lucide (`lucide-react`)? | Open. Interim: Lucide |
 | OD-43 | Registry R4 | Home at `/home` (with `/` redirecting) or at `/`? | Open. Interim: `/home` |
 
 ERD Q11 is OD-4, and registry R2 is part of OD-5.
 
-## D. Values that move to the Settings screen later
+## D. Values on the Settings screen
 
-The Settings screen is not built now (kickoff §4.2). Each value below lives in **one place**, so moving it to Settings later is a change in that place only.
+Built 2026-12-17 (OD-45, migration 19). Each value is a setting an Administrator can change on **Administration › Settings & Lists**, with history and restore. The code keeps a fallback only for when the setting can't be read.
 
-| Value | Now | Kept in | Later |
-|---|---|---|---|
-| Idle sign-out | 8 hours | `src/config/session.ts` (`IDLE_TIMEOUT_HOURS`), the single value used by proxy | Settings: session idle timeout |
-| Temporary password lifetime | 24 hours | Database function `temporary_password_lifetime()`, the single value used by the sign-in hook, proxy and User Management (ERD D16) | Settings: the function reads the Settings table instead; no other change |
+| Value | Default | Allowed (proposed, OD-45) | Read by | Fallback |
+|---|---|---|---|---|
+| Idle sign-out | 8 hours | 1–24 hours | `my_account_state()` → proxy, on every request (OD-6) | 8 hours (`DEFAULT_IDLE_TIMEOUT_HOURS` in `src/config/session.ts`) |
+| Temporary password expiry | 24 hours | 1–72 hours | `temporary_password_lifetime()` → sign-in hook, proxy, User Management (OD-12, ERD D16). A change also applies to temporary passwords already given out | 24 hours (`private.setting_integer`) |
 
 ## E. Closed
 

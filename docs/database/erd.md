@@ -1,12 +1,18 @@
-# Base-System Entity Relationship Diagram (for review)
+# Base-System Entity Relationship Diagram
 
 | | |
 |---|---|
-| Scope | Base system (kickoff §5.1): users, roles, permissions, change history. This is the only part built now |
-| Status | **v3 approved by the team on 2026-12-14** (kickoff §13 review gate). No schema has been applied yet. v3 adds the 24-hour temporary-password expiry (D16, OD-12) and updates source references to the kickoff of 2026-12-14 |
+| Scope | Base system (kickoff §5.1): users, roles, permissions, change history. **Plus Settings & Lists**, built ahead of kickoff §4.2 by the product owner's decision on 2026-12-17 (OD-45) |
+| Status | **v4 (2026-12-18).** v3 was approved by the team on 2026-12-14 (kickoff §13 review gate). **Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`, run on every push). v4 records what was built after approval: the Settings & Lists tables (D17, D18) and the ending of old sessions after an Administrator reset (D19). The v4 additions need the team's review |
 | Sources | Kickoff (2026-12-14) §4, §5, §6, §7; Proposal §13.1, §10.2 (background) |
 | Whole system | [erd-draft-full-system.md](erd-draft-full-system.md): all future modules as a draft. This file is the final base-system part |
 | Related | [data-dictionary.md](data-dictionary.md), [permission-matrix.md](permission-matrix.md), [migration-plan.md](migration-plan.md), [../decisions/open-decisions.md](../decisions/open-decisions.md) |
+
+### Changes in v4 (2026-12-18)
+
+- Added `settings`, `setting_versions`, `lists` and `list_items` (migration 19; D17, D18).
+- D8 and D16 updated with what testing showed: Supabase Auth deletes a user's sessions when an Administrator sets a new password, and the temporary-password lifetime now comes from a setting.
+- D19: sessions that started before the current temporary password are ended (migrations 15, 18).
 
 ### Changes from draft v1 (2026-12-10)
 
@@ -28,6 +34,11 @@ erDiagram
     PERMISSIONS ||--o{ ROLE_PERMISSIONS : "is granted by"
     PROFILES |o--o{ PROFILES : "created by"
     PROFILES |o--o{ AUDIT_LOGS : "acts in (actor_id)"
+    SETTINGS ||--o{ SETTING_VERSIONS : "history and restore"
+    PROFILES |o--o{ SETTING_VERSIONS : "changed by"
+    SETTING_VERSIONS |o--o{ SETTING_VERSIONS : "restored from"
+    LISTS ||--o{ LIST_ITEMS : "contains"
+    PROFILES |o--o{ LIST_ITEMS : "created, retired by"
 
     AUTH_USERS {
         uuid id PK "Supabase-owned"
@@ -107,6 +118,53 @@ erDiagram
         jsonb metadata
         text request_id
     }
+
+    SETTINGS {
+        uuid id PK
+        text key UK "e.g. session.idle_timeout_hours"
+        text name
+        text description
+        text value_type "integer (for now)"
+        jsonb value
+        text unit "e.g. hours"
+        numeric min_value
+        numeric max_value
+        smallint sort_order
+        timestamptz updated_at
+        uuid updated_by FK
+    }
+
+    SETTING_VERSIONS {
+        uuid id PK
+        uuid setting_id FK
+        jsonb value
+        jsonb previous_value
+        text change_kind "initial | changed | restored"
+        uuid restored_from FK
+        timestamptz changed_at
+        uuid changed_by FK
+    }
+
+    LISTS {
+        text key PK "e.g. brands"
+        text name
+        text description
+        smallint sort_order
+    }
+
+    LIST_ITEMS {
+        uuid id PK
+        text list_key FK
+        text name "unique in its list, any case"
+        text code "optional, unique in its list"
+        text status "active | retired"
+        timestamptz retired_at
+        uuid retired_by FK
+        timestamptz created_at
+        uuid created_by FK
+        timestamptz updated_at
+        uuid updated_by FK
+    }
 ```
 
 The diagram leaves the other `*_by` audit columns unlinked so it stays readable. All of them reference `profiles.id`. See the data dictionary.
@@ -122,7 +180,7 @@ The diagram leaves the other `*_by` audit columns unlinked so it stays readable.
 | D5 | **"Administrator" for the last-administrator rule is defined by permission:** at least one *active* user must always hold `roles.assign` through an *active* role. | Lets the rule hold without checking role names in code. **Needs confirmation (OD-13).** |
 | D6 | **Account creation is one atomic step inside Auth's own transaction.** The server checks `can("users.create")` and then calls the Auth Admin API `createUser` (email confirmed, temporary password). It puts the actor, display name, role and request ID in **`app_metadata`**, which users cannot write. Supabase Auth saves a new user in two steps in one transaction: it **inserts** the row with only provider data, then **updates** it to add the caller's `app_metadata` (read in the Supabase Auth source, `internal/api/admin.go`, and seen as the refused bootstrap on the test project, 2026-12-14; migration 12). So a **before-update** trigger on `auth.users`, firing only when `crm_provisioning` is present and only for an account with no profile yet, re-checks the actor's permission, removes that data from `app_metadata` (it never appears in tokens) and creates the profile (`must_change_password = true`), the role assignment and the `user.created` audit row. A **deferred constraint trigger** on insert runs at commit and refuses any account that still has no profile. If anything fails, the Auth user is not created either. | Kickoff §7.1, §5.3 (transaction boundaries). No half-created users and no cleanup code. |
 | D7 | **Admin-created only is also enforced in the database.** The commit-time check (D6) rejects any Auth user that was not set up from the server's provisioning data in `app_metadata`. The one exception is the bootstrap Administrator, accepted only while `profiles` is empty. | If public sign-up were switched on by mistake in the dashboard, no account could be created. Users can edit their own `user_metadata` but not `app_metadata`. |
-| D8 | **`must_change_password` follows the real password, not a client request.** A trigger on `auth.users` reacts when `encrypted_password` changes. On a normal change (the forced "Set your password" page or the forgot-password flow) it clears the flag, sets `password_changed_at` and writes an audit row. An Administrator's temporary-password reset first sets a short-lived marker (`pending_temp_password_by/_at`) through an RPC, so the trigger can tell it apart: it sets the flag back to `true` and audits the reset instead. | Kickoff §6.3: "a user cannot clear their own flag except by actually changing their password". No client can update `profiles`; the only way to clear the flag is a real password change in Auth. Existing sessions of a user whose temporary password is reset are locked to "Set your password" at once by D9; signing them out as well is done where Supabase Auth supports it (kickoff §7.4). **Exact Supabase Auth behaviour to be verified by policy tests in Slice B.** |
+| D8 | **`must_change_password` follows the real password, not a client request.** A trigger on `auth.users` reacts when `encrypted_password` changes. On a normal change (the forced "Set your password" page or the forgot-password flow) it clears the flag, sets `password_changed_at` and writes an audit row. An Administrator's temporary-password reset first sets a short-lived marker (`pending_temp_password_by/_at`) through an RPC, so the trigger can tell it apart: it sets the flag back to `true` and audits the reset instead. | Kickoff §6.3: "a user cannot clear their own flag except by actually changing their password". No client can update `profiles`; the only way to clear the flag is a real password change in Auth. Existing sessions of a user whose temporary password is reset are locked to "Set your password" at once by D9, and ended as described in D19. **Seen in testing (2026-12-17):** when an Administrator sets a new password, Supabase Auth deletes all of that user's sessions; their access token still works for up to an hour, which D19 covers. |
 | D9 | Every RLS policy and RPC requires **`current_user_can_act()`** = profile `active` **and** `must_change_password = false`. A user who still has a temporary password can read only their own profile. | Kickoff §9: such a user "cannot call protected server actions or read protected data until it is changed". The database enforces this, not just proxy. |
 | D10 | All admin writes after creation (assign role, deactivate, reactivate, update profile, start a temporary-password reset) go through **PostgreSQL functions called by RPC**. Each one checks the permission, applies the protection rules, changes the data **and** writes the audit row in one transaction. | Kickoff §5.3. supabase-js has no client-side transactions. |
 | D11 | `audit_logs` is append-only. RLS has no update/delete policies, privileges are revoked, and a trigger raises on `UPDATE`/`DELETE`/`TRUNCATE` (this also blocks the service role). Rows are written only by `SECURITY DEFINER` functions. | Kickoff §5.3, §9. A future approved retention purge (OD-8) would need its own reviewed migration. |
@@ -130,11 +188,14 @@ The diagram leaves the other `*_by` audit columns unlinked so it stays readable.
 | D13 | Status values are `text` + `CHECK` constraints, not PostgreSQL `ENUM`s. | Easy to change later. |
 | D14 | No IP address or user-agent columns in `audit_logs`. | Personal data under RA 10173. **Open decision OD-14.** |
 | D15 | Temporary passwords are generated on the server with a cryptographic random generator by default, or entered by the Administrator (kickoff §7.4). Either way they must follow the password rules, are shown once, and are never stored, logged, audited or emailed. The new password must differ from the temporary one; Supabase Auth refuses a password change to the same password, and Slice B tests confirm this. | Kickoff §7.1, §7.4, §9. |
-| D16 | **An unchanged temporary password expires.** `temp_password_set_at` is set when a temporary password is issued (account creation or an Administrator reset) and cleared when the user sets their own password. `CHECK (must_change_password = (temp_password_set_at IS NOT NULL))` keeps the two in step. The lifetime comes from **one function, `temporary_password_lifetime()`**: 24 hours now; later it reads the Settings table, with nothing else changing. **Enforcement:** (1) a Supabase Auth **custom access token hook** refuses to issue or refresh a session when the temporary password has expired and the sign-in method is `password` or `token_refresh` (it also refuses deactivated accounts and accounts without a profile). It allows `recovery`, so Forgot password still lets the user choose their own password. (2) Proxy checks `my_account_state()`, so an open session ends at expiry. (3) The sign-in page shows "Your temporary password has expired. Please contact the Administrator." An Administrator reset sets a new start time. | OD-12 (decided 2026-12-14). The hook makes the database the authority: a client calling Supabase directly still cannot get a session with an expired temporary password. Hook behaviour ([docs](https://supabase.com/docs/guides/auth/auth-hooks/custom-access-token-hook)) and its availability on the free plan are **verified by tests in Slice B**. If the hook is unavailable, (2) and (3) still apply, and the gap is documented. |
+| D16 | **An unchanged temporary password expires.** `temp_password_set_at` is set when a temporary password is issued (account creation or an Administrator reset) and cleared when the user sets their own password. `CHECK (must_change_password = (temp_password_set_at IS NOT NULL))` keeps the two in step. The lifetime comes from **one function, `temporary_password_lifetime()`**, which since migration 19 reads the **Temporary password expiry** setting (24 hours by default, D17); nothing else changed. **Enforcement:** (1) a Supabase Auth **custom access token hook** refuses to issue or refresh a session when the temporary password has expired and the sign-in method is `password` or `token_refresh` (it also refuses deactivated accounts and accounts without a profile). It allows `recovery`, so Forgot password still lets the user choose their own password. (2) Proxy checks `my_account_state()`, so an open session ends at expiry. (3) The sign-in page shows "Your temporary password has expired. Please contact the Administrator." An Administrator reset sets a new start time. | OD-12 (decided 2026-12-14). The hook makes the database the authority: a client calling Supabase directly still cannot get a session with an expired temporary password. Hook behaviour ([docs](https://supabase.com/docs/guides/auth/auth-hooks/custom-access-token-hook)) and its availability on the free plan are **verified by tests in Slice B**. If the hook is unavailable, (2) and (3) still apply, and the gap is documented. |
+| D17 | **Settings are rows with typed, range-checked values and a full version history.** Each setting has a `key`, a `value_type` (only `integer` for now), an allowed range and a unit. Every change adds a `setting_versions` row (old and new value, who, when). **Restore** puts an earlier value back as a *new* version, so nothing is overwritten. Changes go only through `update_setting` / `restore_setting_version` (`settings.update`), which check the range and write the audit row in the same transaction. The rest of the system reads values through `private.setting_integer(key, fallback)`, which returns the built-in default if a value is missing or unreadable. Two settings exist: Idle sign-out (8 h, allowed 1–24) and Temporary password expiry (24 h, allowed 1–72). | Tracker M1-7; kickoff §4.2 said the two values "can move into a settings screen later". The allowed ranges are **proposed and need team confirmation (OD-45)**. A new setting is one row added by migration. |
+| D18 | **One table holds the items of every editable list.** `lists` names each list (Brands, Channels, Industries, Reasons, Campaign types, Currencies); `list_items` holds the items, tagged with `list_key`. Names, and codes when given, are unique within a list ignoring case, **retired items included**. Items are **retired and restored, never deleted**. A unique key on `(list_key, id)` lets a later table use a two-column foreign key, so the database refuses an item from the wrong list. The lists start **empty**. | Tracker M1-8. Replaces the draft's one table per list (whole-system ERD §2.1): one screen and one set of functions serve every list, and a new list is one row of data. Fields only one list needs (brand groups, currency rates) are added when their module needs them. |
+| D19 | **A session that started before the user's current temporary password is ended.** `my_account_state()` reports it (`session_superseded`) and the proxy ends it with "An administrator reset your password"; the access token hook refuses to refresh it. A session that Supabase Auth has already deleted is reported as `session_ended` and also ended. A first sign-in is never affected, because the temporary password is always set before that session starts. | Kickoff §7.4 (sign the user out after a reset). Supabase Auth cannot sign out a user by id from the server; migrations 15 and 18. |
 
 ## 3. What is deliberately not here
 
-- No settings, editable lists, workflows, approvals, notifications, teams, territories, brands, currencies, campaigns, leads or Vtiger tables (kickoff §4.2, §5.1). They appear only in the draft, [erd-draft-full-system.md](erd-draft-full-system.md), and are designed in detail when each module is built.
+- No workflows, approvals, notifications, teams, territories, campaigns, leads or Vtiger tables (kickoff §4.2, §5.1). They appear only in the draft, [erd-draft-full-system.md](erd-draft-full-system.md), and are designed in detail when each module is built. Brands, channels, industries, reasons, campaign types and currencies are **list items** (D18), not separate tables.
 - No team, brand or territory fields on `profiles` (OD-4).
 - No `last_sign_in_at` copy. It is read from `auth.users` by a narrow server-side function, if it is shown at all.
-- No settings table. The two values that move to Settings later (the 8-hour idle sign-out and the 24-hour temporary-password lifetime) each live in one place for now ([open-decisions.md](../decisions/open-decisions.md) section D).
+- No other settings yet. Only the two values that already existed are settings (D17); later modules add their own.
