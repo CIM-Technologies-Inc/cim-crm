@@ -1,10 +1,10 @@
 "use server";
 
-// Changes on the Settings page (Settings & Lists, migration 19): change a setting, or put an
-// earlier value back. Each action checks settings.update here, and the database function
-// checks it again, together with the setting's allowed range. Every change keeps a version
-// and writes a change-history entry in the same database transaction. Logs carry the error
-// code only.
+// Changes on the Settings & Lists page (migration 19): change a setting or put an earlier
+// value back (settings.update), and add, rename, retire or restore list items (lists.update).
+// Each action checks the permission here, and the database function checks it again with its
+// own rules. Every change writes a change-history entry in the same database transaction.
+// Logs carry the error code only.
 import { randomUUID } from "node:crypto";
 
 import { refresh } from "next/cache";
@@ -90,4 +90,128 @@ export async function restoreSettingVersion(versionId: string): Promise<SettingA
 
   refresh();
   return { done: data === false ? "No change: that is already the current value." : "Restored." };
+}
+
+// ---------------------------------------------------------------------------------------
+// Lists: add, rename, retire and restore items. Each action checks lists.update here, and
+// the database function checks it again, together with the name and code rules (unique in
+// the list ignoring case, retired items included). Items are never deleted.
+// ---------------------------------------------------------------------------------------
+
+export interface ListActionState {
+  done?: string;
+  error?: string;
+  nameError?: string;
+  codeError?: string;
+}
+
+const LISTS_NOT_ALLOWED = "Your role is not allowed to change lists.";
+const ITEM_GONE = "This item no longer exists. Refresh the page.";
+
+async function listsAllowed(): Promise<ListActionState | null> {
+  try {
+    await requirePermission("lists.update");
+    return null;
+  } catch (e) {
+    if (e instanceof PermissionDeniedError) return { error: LISTS_NOT_ALLOWED };
+    throw e; // includes the redirect for a session that has ended
+  }
+}
+
+/** Turns a database error into a message on the right field, or a general one. */
+function listError(
+  name: string,
+  error: { code: string; message: string },
+  gone: string,
+): ListActionState {
+  // The database's own wording: "This list already has an item named …", "Enter a name of
+  // 1 to 100 characters", "The code can be up to 20 characters".
+  if (error.code === "23505" || error.code === "22023") {
+    const message = `${error.message}.`;
+    return /\bcode\b/i.test(error.message) ? { codeError: message } : { nameError: message };
+  }
+  if (error.code === "P0002") return { error: gone };
+  if (error.code === "42501") return { error: LISTS_NOT_ALLOWED };
+  console.error(`${name} failed:`, error.code);
+  return { error: TRY_AGAIN };
+}
+
+function itemFields(formData: FormData) {
+  return {
+    name: String(formData.get("name") ?? ""),
+    code: String(formData.get("code") ?? ""),
+  };
+}
+
+/** Add an item to a list, from the form's "name" and optional "code" fields. */
+export async function createListItem(
+  listKey: string,
+  _prev: ListActionState,
+  formData: FormData,
+): Promise<ListActionState> {
+  const refused = await listsAllowed();
+  if (refused) return refused;
+  if (!/^[a-z_]{1,40}$/.test(listKey))
+    return { error: "This list no longer exists. Refresh the page." };
+
+  const { name, code } = itemFields(formData);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("create_list_item", {
+    p_list_key: listKey,
+    p_name: name,
+    p_code: code,
+    p_request_id: randomUUID(),
+  });
+  if (error) {
+    return listError("create_list_item", error, "This list no longer exists. Refresh the page.");
+  }
+
+  refresh();
+  return { done: `Added ${name.trim()}.` };
+}
+
+/** Rename an item or change its code. */
+export async function updateListItem(
+  itemId: string,
+  _prev: ListActionState,
+  formData: FormData,
+): Promise<ListActionState> {
+  const refused = await listsAllowed();
+  if (refused) return refused;
+  if (!isId(itemId)) return { error: ITEM_GONE };
+
+  const { name, code } = itemFields(formData);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("update_list_item", {
+    p_item_id: itemId,
+    p_name: name,
+    p_code: code,
+    p_request_id: randomUUID(),
+  });
+  if (error) return listError("update_list_item", error, ITEM_GONE);
+
+  refresh();
+  return { done: data === false ? "No change." : "Saved." };
+}
+
+/** Retire an item (retire = true) or restore a retired one. */
+export async function setListItemRetired(
+  itemId: string,
+  retire: boolean,
+): Promise<ListActionState> {
+  const refused = await listsAllowed();
+  if (refused) return refused;
+  if (!isId(itemId)) return { error: ITEM_GONE };
+
+  const fn = retire ? "retire_list_item" : "restore_list_item";
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc(fn, {
+    p_item_id: itemId,
+    p_request_id: randomUUID(),
+  });
+  if (error) return listError(fn, error, ITEM_GONE);
+
+  refresh();
+  if (data === false) return { done: retire ? "Already retired." : "Already active." };
+  return { done: retire ? "Retired." : "Restored." };
 }

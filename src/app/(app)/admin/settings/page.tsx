@@ -1,11 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { KeyRound, SlidersHorizontal, Timer, type LucideIcon } from "lucide-react";
+import {
+  Coins,
+  Factory,
+  KeyRound,
+  Layers,
+  ListChecks,
+  Megaphone,
+  MessageSquareText,
+  SlidersHorizontal,
+  Tag,
+  Timer,
+  type LucideIcon,
+} from "lucide-react";
 
 import { ContentLoading } from "@/components/shell/content-loading";
 import { NoAccess } from "@/components/shell/no-access";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { ListItemsPanel } from "@/components/settings/list-controls";
 import { SettingEditor, SettingHistoryPanel } from "@/components/settings/setting-controls";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import { MODULES } from "@/config/modules";
@@ -15,6 +28,7 @@ import {
   fetchSettings,
   type SettingWithHistory,
 } from "@/lib/settings/settings";
+import { fetchLists } from "@/lib/settings/lists";
 
 export const metadata: Metadata = { title: "Settings & Lists" };
 
@@ -40,7 +54,8 @@ const SETTING_UI: Record<string, { icon: LucideIcon; effect: string }> = {
 
 // Settings & Lists (migration 19). The title shows at once; the tab, the permission check
 // and the reads run on the server inside <Suspense>. list_settings and list_setting_history
-// check settings.view again in the database; changes need settings.update.
+// check settings.view again in the database; changes need settings.update. The lists are read
+// with settings.view too; list changes need lists.update.
 export default function SettingsPage({ searchParams }: PageProps<"/admin/settings">) {
   return (
     <>
@@ -60,20 +75,15 @@ async function Content({
   searchParams: PageProps<"/admin/settings">["searchParams"];
 }) {
   if (!(await can("settings.view"))) return <NoAccess />;
-  const tabParam = (await searchParams).tab;
-  const tab: Tab = tabParam === "lists" ? "lists" : "settings";
+  const params = await searchParams;
+  const tab: Tab = params.tab === "lists" ? "lists" : "settings";
+  const listParam = typeof params.list === "string" ? params.list : undefined;
 
   return (
     <div className="max-w-4xl space-y-6">
       <Tabs current={tab} />
       <div id="settings-tabpanel">
-        {tab === "settings" ? (
-          <SettingsTab />
-        ) : (
-          <p className="rounded-xl border border-dashed border-line-strong bg-card px-5 py-8 text-center text-sm text-muted">
-            The editable lists will appear here.
-          </p>
-        )}
+        {tab === "settings" ? <SettingsTab /> : <ListsTab listParam={listParam} />}
       </div>
     </div>
   );
@@ -239,5 +249,80 @@ function SettingCard({
         )}
       </div>
     </li>
+  );
+}
+
+// One icon per list; a list added later gets the generic one.
+const LIST_ICONS: Record<string, LucideIcon> = {
+  brands: Tag,
+  channels: Megaphone,
+  industries: Factory,
+  reasons: MessageSquareText,
+  campaign_types: Layers,
+  currencies: Coins,
+};
+
+async function ListsTab({ listParam }: { listParam: string | undefined }) {
+  const [lists, canUpdate, canViewHistory] = await Promise.all([
+    fetchLists(),
+    can("lists.update"),
+    can("audit_logs.view"),
+  ]);
+
+  if (!lists || lists.length === 0) {
+    return (
+      <div role="alert" className="space-y-1 rounded-xl border border-line bg-card px-5 py-6">
+        <p className="font-medium text-danger-ink">The lists could not be loaded.</p>
+        <p className="text-sm text-muted">
+          Refresh the page to try again. If it keeps happening, tell the system administrator.
+        </p>
+      </div>
+    );
+  }
+
+  const current = lists.find((l) => l.key === listParam) ?? lists[0];
+
+  return (
+    <div className="grid gap-4 md:grid-cols-[14rem_minmax(0,1fr)] md:items-start">
+      <nav aria-label="Lists">
+        <ul className="flex gap-2 overflow-x-auto pb-1 md:flex-col md:gap-1 md:overflow-visible md:rounded-xl md:border md:border-line md:bg-card md:p-2 md:shadow-sm">
+          {lists.map((l) => {
+            const Icon = LIST_ICONS[l.key] ?? ListChecks;
+            const selected = l.key === current.key;
+            return (
+              <li key={l.key} className="shrink-0">
+                <Link
+                  href={`/admin/settings?${new URLSearchParams({ tab: "lists", list: l.key })}`}
+                  scroll={false}
+                  aria-current={selected ? "page" : undefined}
+                  className={`flex items-center gap-3 rounded-lg border px-3 py-2 text-sm no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:border-transparent ${
+                    selected
+                      ? "border-brand bg-brand-soft font-semibold text-brand-hover"
+                      : "border-line bg-card text-ink hover:bg-surface md:bg-transparent"
+                  }`}
+                >
+                  <Icon aria-hidden="true" className="size-4 shrink-0" />
+                  <span className="whitespace-nowrap md:flex-1">{l.name}</span>
+                  <span
+                    className={`text-[12px] tabular-nums ${selected ? "text-brand-hover" : "text-muted"}`}
+                  >
+                    <span className="sr-only">, </span>
+                    {l.activeCount}
+                    <span className="sr-only"> active</span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <ListItemsPanel
+        key={current.key}
+        list={current}
+        canUpdate={canUpdate}
+        historyHref={canViewHistory ? "/admin/change-history?event=lists" : null}
+      />
+    </div>
   );
 }

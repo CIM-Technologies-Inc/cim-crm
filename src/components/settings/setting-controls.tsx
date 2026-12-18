@@ -259,10 +259,10 @@ export function SettingHistoryPanel({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className={`${buttonClass.ghost} size-9 px-0`}
+              className={`${buttonClass.ghost} size-11 px-0 sm:size-10`}
               aria-label="Close history"
             >
-              <X aria-hidden="true" className="size-4" />
+              <X aria-hidden="true" className="size-6" strokeWidth={2.25} />
             </button>
           </div>
 
