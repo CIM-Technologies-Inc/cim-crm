@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Last updated | 2026-12-18: added OD-45 (Settings & Lists built ahead of kickoff §4.2) and OD-46 (backup schedule and retention); OD-41 settled; section D now describes the built settings. 2026-12-14: recorded the team's answers of 2026-12-14; follows the kickoff of 2026-12-14. The Sprint Plan is no longer a source |
+| Last updated | 2026-12-21: recorded the Marketing team's requirements document of 2026-12-21 (roles and access, lead owners, the campaign flow) and the product owner's answers: OD-2, OD-5 and OD-36 decided; added OD-47 (Sales stays in Vtiger) and OD-48 (campaign approval). Role names only; the document's staff names are not recorded here. 2026-12-18: added OD-45 (Settings & Lists built ahead of kickoff §4.2) and OD-46 (backup schedule and retention); OD-41 settled; section D now describes the built settings. 2026-12-14: recorded the team's answers of 2026-12-14; follows the kickoff of 2026-12-14. The Sprint Plan is no longer a source |
 | Status values | **Decided**: answered; change only by a new decision. **Interim (accepted)**: the team accepted the temporary choice on 2026-12-14; it stays reversible and isolated in one place, and can be revisited. **Open**: still needs an answer |
 | Numbering | IDs stay stable and are never reused. The kickoff's §12 items map to IDs as shown in section A. Closed items stay listed for traceability |
 
@@ -19,10 +19,10 @@
 | ID | Question | Status | Answer or interim choice | Blocks |
 |---|---|---|---|---|
 | OD-1 | Can a user have exactly one role or several? | Interim (accepted) | One current role. Allowing several is a one-index change (ERD D3) | (none) |
-| OD-2 | Are role permissions fixed defaults, or editable by an Administrator on screen? | Interim (accepted) | Fixed; changed by migration only. Roles & Permissions is view only | Any "edit permissions" screen |
+| OD-2 | Are role permissions fixed defaults, or editable by an Administrator on screen? | **Decided** 2026-12-21 (product owner); **not built yet** | **Editable on screen by the Administrator.** The roles in OD-5 are the starting defaults. Roles & Permissions becomes a grid of permissions by role: add a role (by copying one), rename, retire and restore a role (never delete), each change in Change History with restore. "Own records only" access is a separate permission (for example, view all leads vs view own leads), not special code. Safeguards: the permission to manage roles cannot be removed from the Administrator role, and the last Administrator cannot be removed (OD-13). **Until the screen is built:** fixed, changed by migration only; Roles & Permissions stays view only | (none) |
 | OD-3 | Can there be several Administrators? Who approves Administrator assignment? | Interim (accepted) | Several allowed. Anyone with `roles.assign` can assign it; no approval step | (none) |
 | OD-4 | Profile fields beyond email and display name (team, brand, territory)? Also draft ERD Q11 | Interim (accepted) | Email and display name only. If needed later: a separate link table, not new `profiles` columns | (none) now |
-| OD-5 | Final permissions for each of the six roles, including which roles see which modules? Also module registry R2 | Interim (accepted) | Administrator only. "Coming soon" modules visible to every signed-in user (`permission: null`) | Seeding any non-admin permission |
+| OD-5 | Final permissions for each of the six roles, including which roles see which modules? Also module registry R2 | **Decided** 2026-12-21 (Marketing requirements document; product owner); **not built yet** | **The roles follow the Marketing document** (see note C). They replace the six seeded roles: Marketing Director, Marketing Specialist, Marketing Associate and Marketing Intern are added, and Marketing Staff is retired, not deleted. Because the permissions become editable (OD-2), these are starting defaults the team can adjust. Each module adds its own permissions when it is built. **Still to clarify with Marketing:** Specialists and Associates may export leads but "cannot download"; Interns see only their own records, but all marketing members are to see all leads (OD-36). **Until roles are migrated:** Administrator only; "Coming soon" modules visible to every signed-in user (`permission: null`) | Seeding the new roles (migration) |
 | OD-6 | How is the 8-hour idle timeout enforced? | **Decided** 2026-12-14 (team) | **8 hours of inactivity; no maximum session length (OD-23).** Test (free tier): our server-side activity check only. Live (Pro): Supabase's inactivity timeout **plus** the server-side check. See note A. The 8 hours is one documented value and moves to Settings later (section D) | (none) |
 | OD-7 | Who can view and **export** change history? | Interim (accepted) | View = `audit_logs.view` (Administrator). No export | Export feature |
 | OD-8 | Retention period for user and audit records? | Interim (accepted) 2026-12-14 | **Everything is kept; nothing is deleted automatically.** A retention period needs DPO and business approval (kickoff §10) | Any purge job |
@@ -43,6 +43,21 @@
 - **When live moves to Pro:** switch to Pro's automatic backups and document how long they are kept.
 - **Risk now:** low. The test project holds made-up data only.
 
+**Note C (OD-5, roles and access from the Marketing requirements document of 2026-12-21).** Starting defaults; adjustable once OD-2 is built.
+
+| Role | Access | Restrictions |
+|---|---|---|
+| Management | Everything | None |
+| Marketing Director | All marketing data | None. Gives final approval (campaigns OD-48, the marketing plan, deletion requests) |
+| Marketing Manager | All marketing data, except approval | Cannot approve. Can edit the marketing plan |
+| Marketing Specialist | Marketing dashboard; campaigns; leads (view, add, import, export); all analytics and reports | Cannot delete, download or copy files or campaigns. No settings. Cannot see the budget of campaigns they don't own |
+| Marketing Associate | Same as Marketing Specialist | Same as Marketing Specialist |
+| Marketing Intern | Add or import leads and create campaigns, subject to the Director's approval | Only the campaigns and leads they created. Cannot delete, download or copy. No settings. No budgets at all |
+| Sales Manager and Sales Representative | Assign leads, update status, download (the document lists Sales teams per brand) | Cannot delete. Sales work happens in Vtiger for now (OD-47) |
+| Administrator | Users, roles, settings and lists (system administration) | Not in the Marketing document; kept for running the system |
+
+Deletion requests: the Director approves them. The system itself never deletes records; it retires and restores them, so a "deletion" is a retire done after approval. Who carries it out is still to be named.
+
 ## B. Found while drafting the design
 
 | ID | Question | Status | Answer or interim choice |
@@ -61,6 +76,8 @@
 | OD-26 | Can an Administrator reset their **own** temporary password from User Management? | Interim (accepted) | No; use Forgot password |
 | OD-44 | Develop with a local Supabase (needs Docker Desktop) or directly against the test project? | **Decided** 2026-12-14 (team) | **Against the test project, no Docker.** Docker is a developer-laptop tool only and never part of the deployed system (Vercel + Supabase). Migrations are applied to the test project with the Supabase CLI and fixed forward. The database password stays out of `.env.local` and is typed only when the CLI asks. Docker can be added later if needed |
 | OD-45 | Build Settings & Lists (tracker M1-7, M1-8) now, although kickoff §4.2 says "do not build now"? | **Decided** 2026-12-17 (product owner), **for the team's review** | **Built ahead of plan, with defaults that can be changed later as data** (migration 19; ERD D17, D18): two settings only, Idle sign-out (8 h) and Temporary password expiry (24 h), each with history and restore; six lists (Brands, Channels, Industries, Reasons, Campaign types, Currencies), **empty** for the team to fill; items retired, never deleted, names unique per list; alphabetical order; Administrator only (`settings.view`, `settings.update`, `lists.update`). **Still to confirm:** the allowed ranges, idle sign-out **1–24 hours** and temporary password **1–72 hours** (proposed by the developer); whether the Marketing Manager also maintains lists (proposal §13, §14 "Lists and Settings"). No other module is built ahead |
+| OD-47 | Do Sales teams work in CIM CRM or in Vtiger? (raised by the Marketing requirements document, whose lead flow has Sales accepting, assigning and updating leads) | **Decided** 2026-12-21 (product owner) | **Sales work in Vtiger**, especially once the integration exists (M6). Marketing hands leads to Vtiger, and CIM CRM reads the outcome back (Handed to Sales, Won, Lost; OD-31). **Moving Sales into CIM CRM is being considered** once Marketing is settled, so the design keeps that open: the Sales Manager and Sales Representative roles stay (with few permissions for now); a lead's owner can be a Sales user; each lead keeps its Vtiger ID. Sales time limits in the document (for example, a decision within 24 hours) can only be measured from times read back from Vtiger (OD-31) |
+| OD-48 | Which campaigns need the Director's approval? | **Decided** 2026-12-21 (product owner, following the Marketing requirements document); **not built yet** | **The Director approves every campaign** before any leads are added (the document's lead flow). The document's budget threshold is only a proposal with no amount set, so it becomes a setting: **Campaign approval threshold, default 0** (every campaign needs approval). If the Director sets an amount later, the setting changes, not the code. The Marketing Manager can never approve |
 | OD-46 | Automatic backups (OD-10 note B, tracker M1-3): how often, and how long is each backup kept? | Open | No interim choice: a retention period needs business and DPO approval (OD-8). Until decided, no automatic export runs; the schema can always be rebuilt from the migrations |
 
 ## C. Questions from the whole-system draft ERD (kickoff §12 item 14) and the module registry
@@ -74,7 +91,7 @@ None of these affects what is built now. The draft ERD Q numbers and registry R 
 | OD-33 | ERD Q3 | Is a campaign budget one amount, or several lines (by category, period or currency)? | Open |
 | OD-34 | ERD Q4 | Are campaign targets a fixed set or a list of rows? Do they add up to plan targets? | Open |
 | OD-35 | ERD Q5 | Are objectives a fixed list or written per plan? Do campaigns link to a plan objective? | Open |
-| OD-36 | ERD Q6 | Lead owners: one marketing owner plus one sales rep, or several? Collaborators across brands (Proposal DP-31)? | Open |
+| OD-36 | ERD Q6 | Lead owners: one marketing owner plus one sales rep, or several? Collaborators across brands (Proposal DP-31)? | **Decided** 2026-12-21 (Marketing requirements document): **one owner per lead**; all marketing members can see all leads (but see OD-5 on Interns). Once Sales accepts a lead, a Sales Representative becomes its owner (in Vtiger for now, OD-47). Default owners are set per brand |
 | OD-37 | ERD Q7 | An existing contact asks about a different brand: new inquiry on the same lead, or a new lead (Proposal DP-20)? | Open |
 | OD-38 | ERD Q8 | Sync log and retry queue: separate or one record with a status? Real-time or scheduled sync (Proposal DP-27)? | Open |
 | OD-39 | ERD Q9 | What does a retention review cover: single records or whole data categories? | Open |
