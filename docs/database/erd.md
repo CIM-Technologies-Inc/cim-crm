@@ -8,6 +8,10 @@
 | Whole system | [erd-draft-full-system.md](erd-draft-full-system.md): all future modules as a draft. This file is the final base-system part |
 | Related | [data-dictionary.md](data-dictionary.md), [permission-matrix.md](permission-matrix.md), [migration-plan.md](migration-plan.md), [../decisions/open-decisions.md](../decisions/open-decisions.md) |
 
+### Change after v4 (2026-12-21)
+
+- Migration 20 adds the Marketing team's roles and retires Marketing Staff (OD-5). Data only: no table or column changes.
+
 ### Changes in v4 (2026-12-18)
 
 - Added `settings`, `setting_versions`, `lists` and `list_items` (migration 19; D17, D18).

@@ -30,12 +30,13 @@ Each step is one timestamped migration file, small enough to review on its own.
 | 17 | `m1a_change_history` | `list_audit_logs()` for the Change History screen (date range in the reader's time zone, event, about, done by, paging); `private.audit_detail()` readable details | 5, 15 |
 | 18 | `m1a_session_state` | **Forward fix to 15:** Supabase Auth deletes a user's sessions when an Administrator sets a new password, so the session lookup found nothing. `private.session_state()`; `my_account_state()` also reports `session_ended` | 15 |
 | 19 | `m1a_settings_and_lists` | `settings`, `setting_versions`, `lists`, `list_items` with RLS; `settings.view`, `settings.update`, `lists.update` (Administrator); the settings and list functions; `temporary_password_lifetime()` and `my_account_state()` read the settings; Settings and Lists in the change history. Built ahead of kickoff §4.2 (OD-45) | 5, 6, 17 |
+| 20 | `m1a_marketing_roles` | **Reference data:** the Marketing team's roles (OD-5): adds Marketing Director, Marketing Specialist, Marketing Associate and Marketing Intern, describes and orders every role, retires Marketing Staff (stops if a user still holds it), and gives Management the four view permissions. No schema change | 10, 19 |
 
 ## 2. Seed strategy
 
 | Data | Where | Environments |
 |---|---|---|
-| Roles, permissions, `role_permissions` | Migration 10 (idempotent `INSERT … ON CONFLICT (key) DO NOTHING`) | All |
+| Roles, permissions, `role_permissions` | Migration 10 (idempotent `INSERT … ON CONFLICT (key) DO NOTHING`); the Marketing roles and Management's grants in migration 20 (idempotent) | All |
 | Test users, one per role (fake names on a reserved test domain such as `example.test`) | Script in `supabase/seed/` (kickoff §3.1) using the Auth Admin API, so the triggers run exactly as in production. **Not written yet**; needed for the check with a test account per role (tracker M1-5) | Local / test only, **never live** |
 | Settings (two rows with their starting versions) and the six lists (no items) | Migration 19 (idempotent) | All |
 | First (bootstrap) Administrator | `pnpm bootstrap:admin` (`supabase/seed/bootstrap-admin.mjs`): asks for the email and display name in the terminal, generates a 16-character temporary password, creates the account with `role_key: administrator`, and shows the password once (`createUser` with provisioning data and no actor). The provisioning trigger accepts a missing actor **only while `profiles` is empty**. The bootstrap admin must change the temporary password at first sign-in like everyone else, **within 24 hours** (OD-12). If it expires, use Forgot password: the script cannot run again once `profiles` has a row | Each environment once |

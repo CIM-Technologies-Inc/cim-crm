@@ -36,8 +36,8 @@ test("User page, change history search and session state", async (tt) => {
   const isErr = (r) => String(r).startsWith("ERR");
 
   const A = "c0000000-0000-0000-0000-00000000000a"; // Administrator
-  const B = "c0000000-0000-0000-0000-00000000000b"; // Marketing Staff, own password
-  const C = "c0000000-0000-0000-0000-00000000000c"; // Marketing Staff, temporary password
+  const B = "c0000000-0000-0000-0000-00000000000b"; // Marketing Specialist, own password
+  const C = "c0000000-0000-0000-0000-00000000000c"; // Marketing Specialist, temporary password
   const D = "c0000000-0000-0000-0000-00000000000d"; // Marketing Manager, deactivated
   await db.exec(
     createUser(A, "admin@example.test", { display_name: "Ana Admin", role_key: "administrator" }),
@@ -49,7 +49,7 @@ test("User page, change history search and session state", async (tt) => {
     createUser(B, "bea@example.test", {
       actor_id: A,
       display_name: "Bea Staff",
-      role_key: "marketing_staff",
+      role_key: "marketing_specialist",
     }),
   );
   await db.exec(
@@ -59,7 +59,7 @@ test("User page, change history search and session state", async (tt) => {
     createUser(C, "carl@example.test", {
       actor_id: A,
       display_name: "Carl Staff",
-      role_key: "marketing_staff",
+      role_key: "marketing_specialist",
     }),
   );
   await db.exec(
@@ -156,7 +156,7 @@ test("User page, change history search and session state", async (tt) => {
   );
   await ok(
     "Role change detail uses role names",
-    Array.isArray(r) && r[1].detail === "Marketing Staff → Marketing Manager",
+    Array.isArray(r) && r[1].detail === "Marketing Specialist → Marketing Manager",
     JSON.stringify(r[1]),
   );
   await ok(
@@ -327,7 +327,7 @@ test("User page, change history search and session state", async (tt) => {
     "One event, with readable detail",
     Array.isArray(r) &&
       r.length === 1 &&
-      r[0].detail === "Marketing Staff → Marketing Manager" &&
+      r[0].detail === "Marketing Specialist → Marketing Manager" &&
       r[0].about_name === "Bea Santos" &&
       r[0].about_id === B &&
       r[0].actor_name === "Ana Admin",
@@ -383,7 +383,7 @@ test("User page, change history search and session state", async (tt) => {
     "list_user_history still gives the same detail through audit_detail",
     Array.isArray(r) &&
       r.find((x) => x.action === "user.role_changed")?.detail ===
-        "Marketing Staff → Marketing Manager",
+        "Marketing Specialist → Marketing Manager",
     JSON.stringify(r),
   );
   r = await as("authenticated", A, `select private.audit_detail('user.role_changed', '{}'::jsonb)`);

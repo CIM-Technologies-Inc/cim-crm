@@ -35,8 +35,8 @@ test("Changing users: role, deactivate, reactivate, display name", async (tt) =>
   const isErr = (r) => String(r).startsWith("ERR");
 
   const A = "c0000000-0000-0000-0000-00000000000a"; // Administrator
-  const B = "c0000000-0000-0000-0000-00000000000b"; // Marketing Staff, own password
-  const C = "c0000000-0000-0000-0000-00000000000c"; // Marketing Staff, temporary password
+  const B = "c0000000-0000-0000-0000-00000000000b"; // Marketing Specialist, own password
+  const C = "c0000000-0000-0000-0000-00000000000c"; // Marketing Specialist, temporary password
   const D = "c0000000-0000-0000-0000-00000000000d"; // Marketing Manager, deactivated
   await db.exec(
     createUser(A, "admin@example.test", { display_name: "Ana Admin", role_key: "administrator" }),
@@ -48,7 +48,7 @@ test("Changing users: role, deactivate, reactivate, display name", async (tt) =>
     createUser(B, "bea@example.test", {
       actor_id: A,
       display_name: "Bea Staff",
-      role_key: "marketing_staff",
+      role_key: "marketing_specialist",
     }),
   );
   await db.exec(
@@ -58,7 +58,7 @@ test("Changing users: role, deactivate, reactivate, display name", async (tt) =>
     createUser(C, "carl@example.test", {
       actor_id: A,
       display_name: "Carl Staff",
-      role_key: "marketing_staff",
+      role_key: "marketing_specialist",
     }),
   );
   await db.exec(
@@ -80,7 +80,7 @@ test("Changing users: role, deactivate, reactivate, display name", async (tt) =>
   r = await as("authenticated", A, `select public.update_user_profile('${B}', 'Bea Santos')`);
   await ok("Setup: B's display name changed", !isErr(r), r);
 
-  const STAFF = await roleId("marketing_staff"),
+  const STAFF = await roleId("marketing_specialist"),
     MGR = await roleId("marketing_manager");
   const call = (sub, sql) => as("authenticated", sub, `select ${sql}`);
   // Self

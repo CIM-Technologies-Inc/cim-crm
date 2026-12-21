@@ -7,6 +7,7 @@
 | Rule | Code checks **permission keys only**, never role keys or names. This matrix is data (`role_permissions` seed) and can change without code changes |
 | v2 change | `users.invite` → `users.create`; temporary-password reset added under `users.update` (OD-25) |
 | v3 change (2026-12-18) | `settings.view`, `settings.update` and `lists.update` added with Settings & Lists (migration 19, OD-45), Administrator only. **Needs the team's review** |
+| v4 change (2026-12-21) | **The Marketing team's roles** (migration 20, OD-5, open-decisions note C): Marketing Director, Marketing Specialist, Marketing Associate and Marketing Intern added; Marketing Staff retired. **Management** gets the four view permissions (product owner's decision 2026-12-21). Every other role still gets none. Permissions become editable on screen later (OD-2) |
 
 ## 1. Permissions and what each one allows
 
@@ -28,26 +29,27 @@
 
 ## 2. Matrix
 
-✅ = seeded in M1A · ❌ = not seeded · ❓ = no source gives this role this permission; open for decision (DP-15 / OD-5)
+✅ = seeded · ❌ = not seeded · ❓ = still open (OD-5, OD-45)
 
-| Permission | Administrator | Marketing Manager | Marketing Staff | Sales Manager | Sales Representative | Management |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| `users.view` | ✅ | ❌ ❓ | ❌ | ❌ ❓ | ❌ | ❌ ❓ |
-| `users.create` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| `users.update` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| `users.deactivate` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| `roles.view` | ✅ | ❌ ❓ | ❌ | ❌ ❓ | ❌ | ❌ ❓ |
-| `roles.assign` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| `audit_logs.view` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ ❓ |
-| `settings.view` | ✅ | ❌ ❓ | ❌ | ❌ | ❌ | ❌ |
-| `settings.update` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| `lists.update` | ✅ | ❌ ❓ | ❌ | ❌ | ❌ | ❌ |
+Roles in screen order. Marketing Staff was retired by migration 20 (it grants nothing and cannot be assigned; it stays for history).
+
+| Permission | Administrator | Management | Marketing Director | Marketing Manager | Marketing Specialist | Marketing Associate | Marketing Intern | Sales Manager | Sales Representative |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `users.view` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `users.create` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `users.update` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `users.deactivate` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `roles.view` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `roles.assign` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `audit_logs.view` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `settings.view` | ✅ | ✅ | ❌ ❓ | ❌ ❓ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `settings.update` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `lists.update` | ✅ | ❌ | ❌ ❓ | ❌ ❓ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
 - **Administrator: confirmed** by kickoff §2.2 ("Seed full permissions for the Administrator only") and Proposal §13.1.
-- **The other five roles get nothing for now** until the team approves otherwise (kickoff §2.2). They exist, are active, and can be assigned. Tests with a test account for each role confirm that the five roles get **no** admin access: admin pages are hidden from them and refused (kickoff §9).
-- The ❓ cells are **questions, not proposals.** Nothing in the source documents grants them.
-- **Settings & Lists (v3):** the proposal's role table (§13) says the Marketing Manager "changes marketing rules (such as alert timings, scoring, and lists)", and §14 "Lists and Settings" asks who maintains the lists and who may change business rules. Hence the ❓ for the Marketing Manager on `settings.view` and `lists.update`. Changing system settings (`settings.update`) stays with the Administrator (§13: "Manages users, roles, system settings").
-- The updated proposal gives the Marketing Manager rights over **workflows and approval rules** "within the limits set by the Administrator" (DP-33) and lets Marketing Staff **export their own leads** (DP-15). Those permissions are added with their modules and are **not** seeded now (kickoff §2.2).
+- **Management: view only** in the admin area (users, roles, change history, settings), by the product owner's decision of 2026-12-21. The Marketing document gives Management "everything"; with today's permissions that would make Management a full Administrator, so each module adds Management's access when it is built.
+- **Every other role gets nothing for now.** The roles exist, are active and can be assigned. Their access in note C of [open-decisions.md](../decisions/open-decisions.md) is added with each module (campaigns, leads, analytics), and becomes editable on screen with OD-2.
+- **Settings & Lists:** the Marketing document says Specialists, Associates and Interns cannot access settings. Whether the Director or Manager maintains the lists is still open (OD-45), hence the ❓; until then lists stay Administrator only. Changing system settings (`settings.update`) stays with the Administrator.
 
 ### Where the application checks permissions
 

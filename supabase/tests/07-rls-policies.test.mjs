@@ -41,8 +41,8 @@ test("Row level security: reads per user and no direct writes", async (tt) => {
   };
 
   const A = "d0000000-0000-0000-0000-00000000000a"; // Administrator, own password
-  const B = "d0000000-0000-0000-0000-00000000000b"; // Marketing Staff, own password
-  const C = "d0000000-0000-0000-0000-00000000000c"; // Marketing Staff, still on a temporary password
+  const B = "d0000000-0000-0000-0000-00000000000b"; // Marketing Specialist, own password
+  const C = "d0000000-0000-0000-0000-00000000000c"; // Marketing Specialist, still on a temporary password
   const D = "d0000000-0000-0000-0000-00000000000d"; // Marketing Manager, deactivated
   await db.exec(
     createUser(A, "admin@example.test", { display_name: "Ana Admin", role_key: "administrator" }),
@@ -52,7 +52,7 @@ test("Row level security: reads per user and no direct writes", async (tt) => {
     createUser(B, "bea@example.test", {
       actor_id: A,
       display_name: "Bea Staff",
-      role_key: "marketing_staff",
+      role_key: "marketing_specialist",
     }),
   );
   await db.exec(`update auth.users set encrypted_password='own-b' where id='${B}'`);
@@ -60,7 +60,7 @@ test("Row level security: reads per user and no direct writes", async (tt) => {
     createUser(C, "carl@example.test", {
       actor_id: A,
       display_name: "Carl Staff",
-      role_key: "marketing_staff",
+      role_key: "marketing_specialist",
     }),
   );
   await db.exec(
@@ -111,7 +111,7 @@ test("Row level security: reads per user and no direct writes", async (tt) => {
   r = await as("authenticated", B, `select r.key from public.roles r`);
   await ok(
     "Staff's one role row is their current role",
-    r.length === 1 && r[0].key === "marketing_staff",
+    r.length === 1 && r[0].key === "marketing_specialist",
     r,
   );
 
@@ -149,7 +149,7 @@ test("Row level security: reads per user and no direct writes", async (tt) => {
     ],
     roles: [
       `insert into public.roles (key,name) values ('new_role','New role')`,
-      `update public.roles set name='Changed' where key='marketing_staff'`,
+      `update public.roles set name='Changed' where key='marketing_specialist'`,
       `delete from public.roles where key='management'`,
     ],
     permissions: [
@@ -158,7 +158,7 @@ test("Row level security: reads per user and no direct writes", async (tt) => {
       `delete from public.permissions where key='users.view'`,
     ],
     role_permissions: [
-      `insert into public.role_permissions (role_id,permission_id) select r.id, p.id from public.roles r, public.permissions p where r.key='marketing_staff' and p.key='users.view'`,
+      `insert into public.role_permissions (role_id,permission_id) select r.id, p.id from public.roles r, public.permissions p where r.key='marketing_specialist' and p.key='users.view'`,
       `delete from public.role_permissions`,
     ],
     user_roles: [

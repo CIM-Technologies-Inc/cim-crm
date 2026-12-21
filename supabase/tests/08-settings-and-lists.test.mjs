@@ -44,8 +44,8 @@ test("Settings & Lists", async (tt) => {
   const sqlText = (s) => (s === null ? "null" : `'${s.replace(/'/g, "''")}'`);
 
   const A = "e0000000-0000-0000-0000-00000000000a"; // Administrator, own password
-  const B = "e0000000-0000-0000-0000-00000000000b"; // Marketing Staff, own password
-  const C = "e0000000-0000-0000-0000-00000000000c"; // Marketing Staff, temporary password
+  const B = "e0000000-0000-0000-0000-00000000000b"; // Marketing Specialist, own password
+  const C = "e0000000-0000-0000-0000-00000000000c"; // Marketing Specialist, temporary password
   await db.exec(
     createUser(A, "admin@example.test", { display_name: "Ana Admin", role_key: "administrator" }),
   );
@@ -54,7 +54,7 @@ test("Settings & Lists", async (tt) => {
     createUser(B, "bea@example.test", {
       actor_id: A,
       display_name: "Bea Staff",
-      role_key: "marketing_staff",
+      role_key: "marketing_specialist",
     }),
   );
   await db.exec(`update auth.users set encrypted_password='own-b' where id='${B}'`);
@@ -62,7 +62,7 @@ test("Settings & Lists", async (tt) => {
     createUser(C, "carl@example.test", {
       actor_id: A,
       display_name: "Carl Staff",
-      role_key: "marketing_staff",
+      role_key: "marketing_specialist",
     }),
   );
 
@@ -110,7 +110,7 @@ test("Settings & Lists", async (tt) => {
   );
   rows = await as("authenticated", B, `select count(*)::int n from public.my_permissions()`);
   await ok(
-    "Marketing Staff holds none of them (OD-5)",
+    "Marketing Specialist holds none of them (OD-5)",
     Array.isArray(rows) && rows[0].n === 0,
     rows,
   );

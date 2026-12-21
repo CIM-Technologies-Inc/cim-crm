@@ -51,8 +51,8 @@ test("Accounts, admin functions, the access token hook and the seed", async (tt)
     `select (select count(*) from public.roles)::int r, (select count(*) from public.permissions)::int p, (select count(*) from public.role_permissions)::int rp`,
   );
   await ok(
-    "Seed: 6 roles, 10 permissions (7 + 3 from migration 19), 10 Administrator grants",
-    JSON.stringify(counts[0]) === '{"r":6,"p":10,"rp":10}',
+    "Seed: 10 roles (9 active, migration 20), 10 permissions (7 + 3 from migration 19), 14 grants (10 Administrator, 4 Management)",
+    JSON.stringify(counts[0]) === '{"r":10,"p":10,"rp":14}',
     JSON.stringify(counts),
   );
   await db.exec(
@@ -69,11 +69,11 @@ test("Accounts, admin functions, the access token hook and the seed", async (tt)
   );
   await ok(
     "Seed is safe to re-run (no duplicates)",
-    JSON.stringify(counts2[0]) === '{"r":6,"p":10,"rp":10}',
+    JSON.stringify(counts2[0]) === '{"r":10,"p":10,"rp":14}',
     JSON.stringify(counts2),
   );
   const ADMIN_ROLE = await role("administrator"),
-    STAFF_ROLE = await role("marketing_staff"),
+    STAFF_ROLE = await role("marketing_specialist"),
     MGR_ROLE = await role("marketing_manager");
 
   const A = "b0000000-0000-0000-0000-00000000000a"; // first Administrator
@@ -287,7 +287,7 @@ test("Accounts, admin functions, the access token hook and the seed", async (tt)
   au = await audit("user.role_changed", B);
   await ok(
     "Audit role change from/to keys",
-    au[0]?.changes?.role?.from === "marketing_staff" &&
+    au[0]?.changes?.role?.from === "marketing_specialist" &&
       au[0]?.changes?.role?.to === "marketing_manager",
     JSON.stringify(au),
   );
@@ -404,7 +404,7 @@ test("Accounts, admin functions, the access token hook and the seed", async (tt)
     createUser(D, "d@example.test", {
       actor_id: B,
       display_name: "By Key",
-      role_key: "marketing_staff",
+      role_key: "marketing_specialist",
     }),
   );
   await ok("role_key accepted", e === null, e);
@@ -414,13 +414,13 @@ test("Accounts, admin functions, the access token hook and the seed", async (tt)
       await q(
         `select r.key from public.user_roles ur join public.roles r on r.id=ur.role_id where ur.user_id='${D}'`,
       )
-    )[0]?.key === "marketing_staff",
+    )[0]?.key === "marketing_specialist",
   );
   e = await err(
     createUser(crypto.randomUUID(), "e@example.test", {
       actor_id: B,
       display_name: "X",
-      role_key: "marketing_staff",
+      role_key: "marketing_specialist",
       role_id: STAFF_ROLE,
     }),
   );
@@ -474,7 +474,7 @@ test("Accounts, admin functions, the access token hook and the seed", async (tt)
       await q(
         `select r.key from public.user_roles ur join public.roles r on r.id=ur.role_id where ur.user_id='${D}' and ur.revoked_at is null`,
       )
-    )[0]?.key === "marketing_staff",
+    )[0]?.key === "marketing_specialist",
   );
   const metaD = (
     await q(
@@ -488,7 +488,11 @@ test("Accounts, admin functions, the access token hook and the seed", async (tt)
   );
   const G = crypto.randomUUID();
   e = await err(
-    createUser(G, "g@example.test", { actor_id: B, display_name: "", role_key: "marketing_staff" }),
+    createUser(G, "g@example.test", {
+      actor_id: B,
+      display_name: "",
+      role_key: "marketing_specialist",
+    }),
   );
   await ok(
     "Invalid profile data (empty name) refuses the whole creation",

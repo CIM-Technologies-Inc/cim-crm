@@ -32,8 +32,8 @@ test("list_users: the Users list", async (tt) => {
   const roleId = async (k) => (await q(`select id from public.roles where key='${k}'`))[0].id;
 
   const A = "c0000000-0000-0000-0000-00000000000a"; // Administrator
-  const B = "c0000000-0000-0000-0000-00000000000b"; // Marketing Staff, own password
-  const C = "c0000000-0000-0000-0000-00000000000c"; // Marketing Staff, temporary password
+  const B = "c0000000-0000-0000-0000-00000000000b"; // Marketing Specialist, own password
+  const C = "c0000000-0000-0000-0000-00000000000c"; // Marketing Specialist, temporary password
   const D = "c0000000-0000-0000-0000-00000000000d"; // Marketing Manager, deactivated
   const E = "c0000000-0000-0000-0000-00000000000e"; // name with % and _
   await db.exec(
@@ -46,7 +46,7 @@ test("list_users: the Users list", async (tt) => {
     createUser(B, "bea@example.test", {
       actor_id: A,
       display_name: "Bea Staff",
-      role_key: "marketing_staff",
+      role_key: "marketing_specialist",
     }),
   );
   await db.exec(
@@ -56,7 +56,7 @@ test("list_users: the Users list", async (tt) => {
     createUser(C, "carl@example.test", {
       actor_id: A,
       display_name: "carl staff",
-      role_key: "marketing_staff",
+      role_key: "marketing_specialist",
     }),
   );
   await db.exec(
@@ -73,10 +73,10 @@ test("list_users: the Users list", async (tt) => {
     createUser(E, "evan_100@example.test", {
       actor_id: A,
       display_name: "Evan 100% Sure",
-      role_key: "marketing_staff",
+      role_key: "marketing_specialist",
     }),
   );
-  const STAFF = await roleId("marketing_staff");
+  const STAFF = await roleId("marketing_specialist");
 
   // Access
   r = await list(A);
@@ -188,7 +188,7 @@ test("list_users: the Users list", async (tt) => {
   r = await list(A, `p_role_id => '${STAFF}'`);
   await ok(
     "Filter by role",
-    Array.isArray(r) && r.length === 3 && r.every((x) => x.role_name === "Marketing Staff"),
+    Array.isArray(r) && r.length === 3 && r.every((x) => x.role_name === "Marketing Specialist"),
     JSON.stringify(r),
   );
   r = await list(A, `p_status => 'deactivated'`);

@@ -67,7 +67,9 @@ User Management's **"Password not yet changed"** indicator = `must_change_passwo
 | `sort_order` | smallint | NN | `0` | Display order |
 | `created_at` / `updated_at` | timestamptz | NN | `now()` | |
 
-Seed rows: `administrator` (Administrator), `marketing_manager` (Marketing Manager), `marketing_staff` (Marketing Staff), `sales_manager` (Sales Manager), `sales_representative` (Sales Representative), `management` (Management).
+Seed rows (migration 10): `administrator` (Administrator), `marketing_manager` (Marketing Manager), `marketing_staff` (Marketing Staff), `sales_manager` (Sales Manager), `sales_representative` (Sales Representative), `management` (Management).
+
+**Migration 20 (2026-12-21, OD-5):** adds `marketing_director` (Marketing Director), `marketing_specialist` (Marketing Specialist), `marketing_associate` (Marketing Associate) and `marketing_intern` (Marketing Intern); gives every role a description and the screen order Administrator, Management, Director, Manager, Specialist, Associate, Intern, Sales Manager, Sales Representative; and **retires `marketing_staff`** (`is_active = false`, kept for history). Grants: [permission-matrix.md](permission-matrix.md).
 
 ## 4. `permissions`
 
