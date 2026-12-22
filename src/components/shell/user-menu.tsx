@@ -1,4 +1,4 @@
-// The signed-in user's card at the bottom of the sidebar: initials, name and Sign out
+// The signed-in user's card at the bottom of the sidebar: initials, name, role and Sign out
 // (kickoff §8.5). In the icons-only sidebar it stacks to initials and the Sign out icon.
 import { LogOut } from "lucide-react";
 
@@ -13,17 +13,21 @@ function initials(name: string): string {
   return letters.toUpperCase();
 }
 
-export function UserMenu({ name }: { name: string }) {
+export function UserMenu({ name, roleName }: { name: string; roleName: string | null }) {
+  const role = roleName ?? "No role";
   return (
     <div className={`flex items-center gap-2.5 px-1 ${RAIL_STACK}`}>
       <span
-        title={name}
+        title={`${name} · ${role}`}
         className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar-active text-xs font-semibold text-brand-dark"
       >
         <span aria-hidden="true">{initials(name)}</span>
       </span>
-      <p className={`min-w-0 flex-1 truncate text-sm font-semibold text-ink ${FULL_ONLY}`}>
-        {name}
+      <p className={`min-w-0 flex-1 ${FULL_ONLY}`}>
+        <span className="sr-only">Signed in as </span>
+        <span className="block truncate text-sm font-semibold text-ink">{name}</span>
+        <span className="sr-only">, </span>
+        <span className="block truncate text-xs text-muted">{role}</span>
       </p>
       <form action={signOut}>
         <button

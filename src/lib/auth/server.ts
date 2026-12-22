@@ -26,6 +26,8 @@ export interface AccountState {
 export interface SignedInUser {
   id: string;
   displayName: string;
+  /** The name of the user's current role, or null if they have none. */
+  roleName: string | null;
   permissions: string[];
 }
 
@@ -71,14 +73,22 @@ export async function requireActiveUser(): Promise<SignedInUser> {
   if (state.status !== "active") redirect(loginUrl("deactivated"));
   if (state.must_change_password) redirect(SET_PASSWORD_PAGE);
 
-  const [{ data: profile }, { data: permissions }] = await Promise.all([
+  // Everyone may read their own current role and its name (RLS, migration 7).
+  const [{ data: profile }, { data: permissions }, { data: role }] = await Promise.all([
     supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle(),
     supabase.rpc("my_permissions"),
+    supabase
+      .from("user_roles")
+      .select("roles(name)")
+      .eq("user_id", userId)
+      .is("revoked_at", null)
+      .maybeSingle<{ roles: { name: string } | null }>(),
   ]);
 
   return {
     id: userId,
     displayName: (profile?.display_name as string | undefined) ?? "",
+    roleName: role?.roles?.name ?? null,
     permissions: ((permissions as string[] | null) ?? []).slice(),
   };
 }
