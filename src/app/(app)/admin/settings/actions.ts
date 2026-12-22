@@ -47,7 +47,7 @@ export async function updateSetting(
   if (!isId(settingId)) return { error: GONE };
 
   const raw = String(formData.get("value") ?? "").trim();
-  if (!/^\d{1,6}$/.test(raw)) return { fieldError: "Enter a whole number." };
+  if (!/^\d{1,10}$/.test(raw)) return { fieldError: "Enter a whole number." };
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("update_setting", {

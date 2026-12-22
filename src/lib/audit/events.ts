@@ -1,7 +1,7 @@
-// The change-history events the system records (migrations 5, 8, 9, 12, 19, 21) and how
+// The change-history events the system records (migrations 5, 8, 9, 12, 19, 21, 23) and how
 // the Change History filter names them. Groups match list_audit_logs: 'changes' is every
 // user.* event, 'sign_ins' every auth.* event, 'settings' every setting.* event, 'lists'
-// every list_item.* event and 'roles' every role.* event.
+// every list_item.* event, 'roles' every role.* event and 'campaigns' every campaign.* event.
 export const EVENT_GROUPS = [
   {
     key: "changes",
@@ -61,6 +61,20 @@ export const EVENT_GROUPS = [
       { key: "role.permissions_restored", label: "Role permissions restored" },
       { key: "role.retired", label: "Role retired" },
       { key: "role.restored", label: "Role restored" },
+    ],
+  },
+  {
+    key: "campaigns",
+    label: "All campaign changes",
+    groupLabel: "Campaigns",
+    events: [
+      { key: "campaign.created", label: "Campaign created" },
+      { key: "campaign.updated", label: "Campaign changed" },
+      { key: "campaign.submitted", label: "Campaign submitted" },
+      { key: "campaign.approved", label: "Campaign approved" },
+      { key: "campaign.rejected", label: "Campaign rejected" },
+      { key: "campaign.closed", label: "Campaign closed" },
+      { key: "campaign.cancelled", label: "Campaign cancelled" },
     ],
   },
 ] as const;

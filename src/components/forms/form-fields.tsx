@@ -144,6 +144,21 @@ export function SelectField({
   );
 }
 
+/**
+ * The red asterisk after a required field's label. Screen readers hear the words instead
+ * ("required", or e.g. "required before submitting"), never "star".
+ */
+export function RequiredMark({ text = "required" }: { text?: string }) {
+  return (
+    <>
+      <span aria-hidden="true" className="ml-0.5 font-semibold text-danger">
+        *
+      </span>
+      <span className="sr-only"> ({text})</span>
+    </>
+  );
+}
+
 export function FieldError({ id, error }: { id: string; error?: string }) {
   if (!error) return null;
   return (

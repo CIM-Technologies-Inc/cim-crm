@@ -1,0 +1,328 @@
+"use server";
+
+// Changes on the Campaigns screens (migration 23): create, save, submit, approve or reject,
+// close and cancel. Each action checks here that the user holds one of the permissions the
+// change can need, and the database function then checks the exact rule for this campaign
+// (owner or creator, status, budget access, approval). Every change writes a change-history
+// entry in the same transaction, without budget amounts. Logs carry the error code only.
+import { randomUUID } from "node:crypto";
+
+import { refresh } from "next/cache";
+
+import { getCurrentUser } from "@/lib/authorization/server";
+import type { PermissionKey } from "@/lib/authorization/permission-keys";
+import { isId } from "@/lib/settings/format";
+import { createClient } from "@/lib/supabase/server";
+
+export interface CampaignActionState {
+  /** Shown after the change worked (or when nothing needed changing). */
+  done?: string;
+  /** The change did not happen. */
+  error?: string;
+  /** Messages for single fields, by field name. */
+  fieldErrors?: Record<string, string>;
+  /** The new campaign's id, after createCampaign. */
+  campaignId?: string;
+}
+
+const NOT_ALLOWED = "Your role is not allowed to make this change to this campaign.";
+const GONE = "This campaign no longer exists, or you can no longer see it. Refresh the page.";
+const CHANGED =
+  "Someone else changed this campaign while you were editing. Nothing was saved: refresh the page to see the latest, then make your change again.";
+const TRY_AGAIN =
+  "Nothing was changed. Please try again. If it keeps happening, tell the system administrator.";
+
+async function allowed(keys: PermissionKey[]): Promise<CampaignActionState | null> {
+  const user = await getCurrentUser(); // redirects a session that has ended
+  return keys.some((k) => user.permissions.includes(k)) ? null : { error: NOT_ALLOWED };
+}
+
+// The database's wording, put on the field it is about where there is one.
+const FIELD_PATTERNS: [RegExp, string][] = [
+  [/campaign name/i, "name"],
+  [/brand/i, "brand_id"],
+  [/campaign.?type/i, "campaign_type_id"],
+  [/objective/i, "objective"],
+  [/target audience/i, "target_audience"],
+  [/end date is before/i, "end_date"],
+  [/start date/i, "start_date"],
+  [/end date/i, "end_date"],
+  [/owner/i, "owner_id"],
+  [/budget amount|budget can't change/i, "budget_amount"],
+  [/currenc/i, "currency_id"],
+  [/target leads/i, "target_leads"],
+  [/target mqls/i, "target_mqls"],
+  [/target sqls/i, "target_sqls"],
+  [/target won deals/i, "target_won_deals"],
+  [/target revenue/i, "target_revenue"],
+];
+
+function campaignError(fn: string, error: { code: string; message: string }): CampaignActionState {
+  switch (error.code) {
+    case "22023": {
+      // Lists of what is missing, and rules about the whole campaign, go at the top.
+      if (/^Complete |not waiting|Only |already closed|Set a budget/i.test(error.message)) {
+        return { error: `${error.message}.` };
+      }
+      const field = FIELD_PATTERNS.find(([re]) => re.test(error.message))?.[1];
+      const message = /^Choose an active item/i.test(error.message)
+        ? "Choose an item from the list. The one you chose may have just been retired."
+        : `${error.message}.`;
+      return field ? { fieldErrors: { [field]: message } } : { error: message };
+    }
+    case "40001":
+      return { error: CHANGED };
+    case "P0002":
+      return { error: GONE };
+    case "42501":
+      return { error: NOT_ALLOWED };
+    default:
+      console.error(`${fn} failed:`, error.code);
+      return { error: TRY_AGAIN };
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+// Reading the form
+// ---------------------------------------------------------------------------------------
+type Fields = Record<string, string | number | string[] | null>;
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const MONEY = /^\d{1,12}(\.\d{1,2})?$/;
+const COUNT = /^\d{1,10}$/;
+
+const text = (formData: FormData, key: string) => String(formData.get(key) ?? "");
+
+function readForm(formData: FormData): { fields: Fields; fieldErrors: Record<string, string> } {
+  const fields: Fields = {};
+  const fieldErrors: Record<string, string> = {};
+
+  for (const key of ["name", "objective", "target_audience"]) {
+    if (formData.has(key)) fields[key] = text(formData, key);
+  }
+  for (const key of ["brand_id", "campaign_type_id", "owner_id", "currency_id"]) {
+    if (!formData.has(key)) continue;
+    const value = text(formData, key);
+    if (value && !isId(value)) fieldErrors[key] = "Choose an item from the list.";
+    else fields[key] = value || null;
+  }
+  for (const key of ["start_date", "end_date"]) {
+    if (!formData.has(key)) continue;
+    const value = text(formData, key);
+    if (value && !DATE.test(value)) fieldErrors[key] = "Enter a date.";
+    else fields[key] = value || null;
+  }
+  for (const key of ["budget_amount", "target_revenue"]) {
+    if (!formData.has(key)) continue;
+    const value = text(formData, key).replace(/[,\s]/g, "");
+    if (value && !MONEY.test(value)) fieldErrors[key] = "Enter an amount, with up to 2 decimals.";
+    else fields[key] = value ? Number(value) : null;
+  }
+  for (const key of ["target_leads", "target_mqls", "target_sqls", "target_won_deals"]) {
+    if (!formData.has(key)) continue;
+    const value = text(formData, key).replace(/[,\s]/g, "");
+    if (value && (!COUNT.test(value) || Number(value) > 1_000_000_000)) {
+      fieldErrors[key] = "Enter a whole number from 0 to 1,000,000,000.";
+    } else fields[key] = value ? Number(value) : null;
+  }
+  // Channels, industries and regions: present on the form as ticked boxes. The marker says
+  // the form had them, so ticking none clears the list.
+  if (formData.has("lists")) {
+    for (const key of ["channel_ids", "industry_ids", "region_ids"]) {
+      fields[key] = formData
+        .getAll(key)
+        .map(String)
+        .filter((v) => isId(v));
+    }
+  }
+  return { fields, fieldErrors };
+}
+
+// ---------------------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------------------
+
+/** Create a draft from a name (and, for people who may choose one, an owner). */
+export async function createCampaign(
+  _prev: CampaignActionState,
+  formData: FormData,
+): Promise<CampaignActionState> {
+  const refused = await allowed(["campaigns.create"]);
+  if (refused) return refused;
+
+  const name = text(formData, "name");
+  if (!name.trim()) return { fieldErrors: { name: "Enter a campaign name." } };
+  const fields: Fields = { name };
+  const owner = text(formData, "owner_id");
+  if (owner) {
+    if (!isId(owner)) return { fieldErrors: { owner_id: "Choose an owner from the list." } };
+    fields.owner_id = owner;
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("create_campaign", {
+    p_fields: fields,
+    p_request_id: randomUUID(),
+  });
+  if (error) return campaignError("create_campaign", error);
+
+  refresh();
+  return { done: "Campaign created.", campaignId: data as string };
+}
+
+/** Save the campaign form. `version` is the campaign as the page read it. */
+export async function saveCampaign(
+  campaignId: string,
+  _prev: CampaignActionState,
+  formData: FormData,
+): Promise<CampaignActionState> {
+  const refused = await allowed(["campaigns.create", "campaigns.update"]);
+  if (refused) return refused;
+  if (!isId(campaignId)) return { error: GONE };
+
+  const version = text(formData, "version");
+  if (!version) return { error: CHANGED };
+  const { fields, fieldErrors } = readForm(formData);
+  if (Object.keys(fieldErrors).length > 0) {
+    return { error: "Check the highlighted fields.", fieldErrors };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("update_campaign", {
+    p_campaign_id: campaignId,
+    p_fields: fields,
+    p_version: version,
+    p_request_id: randomUUID(),
+  });
+  if (error) {
+    const result = campaignError("update_campaign", error);
+    return result.fieldErrors && !result.error
+      ? { ...result, error: "Check the highlighted fields." }
+      : result;
+  }
+
+  refresh();
+  return { done: data === false ? "No change." : "Saved." };
+}
+
+/** Send a draft for approval (or approve it at once where the rules say so). */
+export async function submitCampaign(campaignId: string): Promise<CampaignActionState> {
+  const refused = await allowed(["campaigns.create", "campaigns.update"]);
+  if (refused) return refused;
+  if (!isId(campaignId)) return { error: GONE };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("submit_campaign", {
+    p_campaign_id: campaignId,
+    p_request_id: randomUUID(),
+  });
+  if (error) return campaignError("submit_campaign", error);
+
+  refresh();
+  return {
+    done:
+      data === "approved"
+        ? "Submitted and approved straight away."
+        : "Submitted. It is now waiting for approval.",
+  };
+}
+
+/** Approve, or reject with a reason (back to draft). */
+export async function decideCampaign(
+  campaignId: string,
+  approve: boolean,
+  _prev: CampaignActionState,
+  formData: FormData,
+): Promise<CampaignActionState> {
+  const refused = await allowed(["campaigns.approve"]);
+  if (refused) return refused;
+  if (!isId(campaignId)) return { error: GONE };
+
+  const note = text(formData, "note").trim();
+  if (!approve && !note) return { fieldErrors: { note: "Enter a reason for the rejection." } };
+  if (note.length > 1000)
+    return { fieldErrors: { note: "The note can be up to 1000 characters." } };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("decide_campaign", {
+    p_campaign_id: campaignId,
+    p_approve: approve,
+    p_note: note || null,
+    p_request_id: randomUUID(),
+  });
+  if (error) return campaignError("decide_campaign", error);
+
+  refresh();
+  return { done: approve ? "Approved." : "Rejected. The campaign is back in draft." };
+}
+
+/** Close an approved campaign with its post-campaign review. */
+export async function closeCampaign(
+  campaignId: string,
+  _prev: CampaignActionState,
+  formData: FormData,
+): Promise<CampaignActionState> {
+  const refused = await allowed(["campaigns.create", "campaigns.close"]);
+  if (refused) return refused;
+  if (!isId(campaignId)) return { error: GONE };
+
+  const review: Fields = {
+    results: text(formData, "results"),
+    learnings: text(formData, "learnings"),
+  };
+  const fieldErrors: Record<string, string> = {};
+  const leads = text(formData, "actual_leads").replace(/[,\s]/g, "");
+  if (!leads) fieldErrors.actual_leads = "Enter the number of leads.";
+  else if (!COUNT.test(leads) || Number(leads) > 1_000_000_000) {
+    fieldErrors.actual_leads = "Enter a whole number from 0 to 1,000,000,000.";
+  } else review.actual_leads = Number(leads);
+  if (formData.has("actual_spend")) {
+    const spend = text(formData, "actual_spend").replace(/[,\s]/g, "");
+    if (!spend) fieldErrors.actual_spend = "Enter the amount spent.";
+    else if (!MONEY.test(spend))
+      fieldErrors.actual_spend = "Enter an amount, with up to 2 decimals.";
+    else review.actual_spend = Number(spend);
+  }
+  if (!String(review.results).trim()) fieldErrors.results = "Describe the results.";
+  if (!String(review.learnings).trim()) fieldErrors.learnings = "Write down what was learned.";
+  if (Object.keys(fieldErrors).length > 0) return { fieldErrors };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("close_campaign", {
+    p_campaign_id: campaignId,
+    p_review: review,
+    p_request_id: randomUUID(),
+  });
+  if (error) return campaignError("close_campaign", error);
+
+  refresh();
+  return { done: "Closed." };
+}
+
+/** Cancel a campaign that is not closed, with a reason. */
+export async function cancelCampaign(
+  campaignId: string,
+  _prev: CampaignActionState,
+  formData: FormData,
+): Promise<CampaignActionState> {
+  const refused = await allowed(["campaigns.create", "campaigns.close"]);
+  if (refused) return refused;
+  if (!isId(campaignId)) return { error: GONE };
+
+  const reason = text(formData, "reason").trim();
+  if (!reason) return { fieldErrors: { reason: "Enter a reason for cancelling." } };
+  if (reason.length > 1000) {
+    return { fieldErrors: { reason: "The reason can be up to 1000 characters." } };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_campaign", {
+    p_campaign_id: campaignId,
+    p_reason: reason,
+    p_request_id: randomUUID(),
+  });
+  if (error) return campaignError("cancel_campaign", error);
+
+  refresh();
+  return { done: "Cancelled." };
+}

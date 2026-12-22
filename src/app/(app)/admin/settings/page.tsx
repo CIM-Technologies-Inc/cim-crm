@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
+  BadgeCheck,
   Coins,
   Factory,
   KeyRound,
@@ -50,6 +51,10 @@ const SETTING_UI: Record<string, { icon: LucideIcon; effect: string }> = {
   "auth.temporary_password_lifetime_hours": {
     icon: KeyRound,
     effect: "Also applies to temporary passwords already given out.",
+  },
+  "campaigns.approval_threshold": {
+    icon: BadgeCheck,
+    effect: "Applies to campaigns submitted from now on.",
   },
 };
 

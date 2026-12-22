@@ -140,7 +140,7 @@ export function SettingEditor({
           autoComplete="off"
           aria-invalid={state.fieldError ? true : undefined}
           aria-describedby={`${hintId}${state.fieldError ? ` ${errorId}` : ""}`}
-          className="h-11 w-20 rounded-lg border border-line-strong bg-card text-center font-heading text-lg font-semibold tabular-nums text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand sm:h-10"
+          className={`h-11 ${max !== null && max > 999999 ? "w-36" : "w-20"} rounded-lg border border-line-strong bg-card text-center font-heading text-lg font-semibold tabular-nums text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand sm:h-10`}
         />
         <button
           type="button"

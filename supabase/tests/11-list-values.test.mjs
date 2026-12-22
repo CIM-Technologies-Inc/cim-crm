@@ -30,7 +30,8 @@ test("List values from the Marketing requirements", async (tt) => {
   const ok = checker(tt);
 
   // ------------------------------------------------------------- a fresh database
-  const { db } = await createTestDb();
+  // Up to migration 22 (migration 23 adds currencies).
+  const { db } = await createTestDb({ until: "20261222090022" });
   let c = await counts(db);
   await ok(
     "Brands 19, Channels 20, Industries 5, Regions 6; Reasons, Campaign types, Currencies empty",

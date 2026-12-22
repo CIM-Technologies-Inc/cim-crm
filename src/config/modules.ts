@@ -20,7 +20,8 @@ export interface ModuleEntry {
   path: `/${string}`;
   icon: string;
   status: ModuleStatus;
-  permission: PermissionKey | null;
+  /** Needed to see the module: one key, or a list meaning "any of these"; null = everyone. */
+  permission: PermissionKey | readonly PermissionKey[] | null;
   description: string;
 }
 
@@ -51,9 +52,9 @@ export const MODULES = [
     group: "Plan & Execute",
     path: "/campaigns",
     icon: "megaphone",
-    status: "coming_soon",
-    permission: null,
-    description: "Create and track marketing campaigns.",
+    status: "available",
+    permission: ["campaigns.view", "campaigns.view_own"],
+    description: "Plan campaigns, get them approved, and record how they did.",
   },
   {
     key: "channels_tracking",
@@ -207,9 +208,17 @@ export const MODULES = [
   },
 ] as const satisfies readonly ModuleEntry[];
 
-/** Entries the user may see: no permission needed, or the user holds it. */
+/** Whether someone with these permissions may see the module. */
+export function canSeeModule(entry: ModuleEntry, permissions: readonly string[]): boolean {
+  if (entry.permission === null) return true;
+  const needed: readonly string[] =
+    typeof entry.permission === "string" ? [entry.permission] : entry.permission;
+  return needed.some((key) => permissions.includes(key));
+}
+
+/** Entries the user may see: no permission needed, or the user holds one of them. */
 export function visibleModules(permissions: readonly string[]): readonly ModuleEntry[] {
-  return MODULES.filter((m) => m.permission === null || permissions.includes(m.permission));
+  return MODULES.filter((m) => canSeeModule(m, permissions));
 }
 
 /** The registry entry for a path (exact match, or the entry whose path the URL starts with). */

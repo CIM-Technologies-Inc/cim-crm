@@ -1,5 +1,6 @@
 // The base-system permission keys (kickoff §6.1), seeded by migration 10, the Settings &
-// Lists keys from migration 19, and roles.update from migration 21.
+// Lists keys from migration 19, roles.update from migration 21, and the campaign keys from
+// migration 23.
 // Later modules add their keys here and in a migration, together.
 export const PERMISSION_KEYS = [
   "users.view",
@@ -13,6 +14,14 @@ export const PERMISSION_KEYS = [
   "settings.view",
   "settings.update",
   "lists.update",
+  "campaigns.view",
+  "campaigns.view_own",
+  "campaigns.create",
+  "campaigns.update",
+  "campaigns.view_budgets",
+  "campaigns.manage_own_budget",
+  "campaigns.approve",
+  "campaigns.close",
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];

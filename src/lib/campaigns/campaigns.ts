@@ -1,0 +1,257 @@
+// Campaigns (migrations 23 and 24): reads for the list, the campaign page and the form's
+// choices. Every read goes through a database function that checks the caller's campaign
+// permissions and leaves out budgets they may not see; the pages check first as well.
+import "server-only";
+
+import { isId } from "@/lib/settings/format";
+import { createClient } from "@/lib/supabase/server";
+
+import { isCampaignStatus, type CampaignStatus } from "./format";
+
+export const CAMPAIGNS_PAGE_SIZE = 25;
+
+// ---------------------------------------------------------------------------------------
+// The list
+// ---------------------------------------------------------------------------------------
+export interface CampaignListQuery {
+  search: string;
+  status: CampaignStatus | null;
+  brandId: string | null;
+  ownerId: string | null;
+  /** The "Waiting for my approval" tab. */
+  waiting: boolean;
+  page: number;
+}
+
+export interface CampaignListRow {
+  id: string;
+  code: string;
+  name: string;
+  status: CampaignStatus;
+  brand_name: string | null;
+  type_name: string | null;
+  owner_id: string;
+  owner_name: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  budget_visible: boolean;
+  budget_amount: string | number | null;
+  currency_code: string | null;
+  updated_at: string;
+  total_count: number;
+}
+
+type SearchParams = Record<string, string | string[] | undefined>;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+const MAX_PAGE = 10_000;
+
+/** Reads the list options from the URL. Anything unknown falls back to the default. */
+export function parseCampaignListQuery(params: SearchParams): CampaignListQuery {
+  const status = one(params.status);
+  const brand = one(params.brand);
+  const owner = one(params.owner);
+  const page = Number.parseInt(one(params.page), 10);
+  return {
+    search: one(params.q).trim().slice(0, 100),
+    status: isCampaignStatus(status) ? status : null,
+    brandId: isId(brand) ? brand.toLowerCase() : null,
+    ownerId: isId(owner) ? owner.toLowerCase() : null,
+    waiting: one(params.view) === "waiting",
+    page: Number.isFinite(page) && page >= 1 ? Math.min(page, MAX_PAGE) : 1,
+  };
+}
+
+/** The URL for the list with some options changed. Defaults are left out to keep it short. */
+export function campaignListHref(
+  query: CampaignListQuery,
+  change: Partial<CampaignListQuery>,
+): string {
+  const next = { ...query, ...change };
+  const params = new URLSearchParams();
+  if (next.waiting) params.set("view", "waiting");
+  if (next.search) params.set("q", next.search);
+  if (next.status) params.set("status", next.status);
+  if (next.brandId) params.set("brand", next.brandId);
+  if (next.ownerId) params.set("owner", next.ownerId);
+  if (next.page > 1) params.set("page", String(next.page));
+  const qs = params.toString();
+  return qs ? `/campaigns?${qs}` : "/campaigns";
+}
+
+export type CampaignListResult =
+  { ok: true; rows: CampaignListRow[]; total: number } | { ok: false };
+
+export async function fetchCampaignList(query: CampaignListQuery): Promise<CampaignListResult> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("list_campaigns", {
+    p_search: query.search || null,
+    p_status: query.status,
+    p_brand_id: query.brandId,
+    p_owner_id: query.ownerId,
+    p_waiting_for_me: query.waiting,
+    p_limit: CAMPAIGNS_PAGE_SIZE,
+    p_offset: (query.page - 1) * CAMPAIGNS_PAGE_SIZE,
+  });
+  if (error) {
+    console.error("list_campaigns failed:", error.code);
+    return { ok: false };
+  }
+  const rows = (data ?? []) as CampaignListRow[];
+  return { ok: true, rows, total: rows.length ? Number(rows[0].total_count) : 0 };
+}
+
+/** How many campaigns are waiting for the caller's approval (0 without campaigns.approve). */
+export async function fetchWaitingCount(): Promise<number> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("list_campaigns", {
+    p_waiting_for_me: true,
+    p_limit: 1,
+    p_offset: 0,
+  });
+  if (error) {
+    console.error("list_campaigns (waiting) failed:", error.code);
+    return 0;
+  }
+  const rows = (data ?? []) as CampaignListRow[];
+  return rows.length ? Number(rows[0].total_count) : 0;
+}
+
+// ---------------------------------------------------------------------------------------
+// One campaign
+// ---------------------------------------------------------------------------------------
+export interface NamedItem {
+  id: string;
+  name: string;
+}
+
+export interface CampaignDetail {
+  id: string;
+  code: string;
+  name: string;
+  status: CampaignStatus;
+  brand: NamedItem | null;
+  campaign_type: NamedItem | null;
+  objective: string | null;
+  target_audience: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  owner: NamedItem | null;
+  created_by: NamedItem | null;
+  created_at: string;
+  /** The version a save is based on. */
+  updated_at: string;
+  budget_visible: boolean;
+  budget_amount: number | null;
+  currency: (NamedItem & { code: string | null }) | null;
+  target_leads: number | null;
+  target_mqls: number | null;
+  target_sqls: number | null;
+  target_won_deals: number | null;
+  target_revenue: number | null;
+  channels: NamedItem[];
+  industries: NamedItem[];
+  regions: NamedItem[];
+  decision_note: string | null;
+  review: {
+    actual_spend: number | null;
+    actual_leads: number | null;
+    results: string | null;
+    learnings: string | null;
+  } | null;
+  cancel_reason: string | null;
+  history: {
+    from: CampaignStatus | null;
+    to: CampaignStatus;
+    note: string | null;
+    by: string | null;
+    at: string;
+  }[];
+  can: {
+    edit: boolean;
+    submit: boolean;
+    decide: boolean;
+    close: boolean;
+    cancel: boolean;
+    set_budget: boolean;
+    change_owner: boolean;
+  };
+}
+
+export type CampaignResult =
+  { ok: true; campaign: CampaignDetail } | { ok: false; reason: "not_found" | "error" };
+
+export async function fetchCampaign(id: string): Promise<CampaignResult> {
+  if (!isId(id)) return { ok: false, reason: "not_found" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_campaign", { p_campaign_id: id });
+  if (error) {
+    if (error.code === "P0002") return { ok: false, reason: "not_found" };
+    console.error("get_campaign failed:", error.code);
+    return { ok: false, reason: "error" };
+  }
+  return { ok: true, campaign: data as CampaignDetail };
+}
+
+// ---------------------------------------------------------------------------------------
+// The form's choices
+// ---------------------------------------------------------------------------------------
+export interface Choice {
+  id: string;
+  name: string;
+  code: string | null;
+}
+
+export interface CampaignOptions {
+  brands: Choice[];
+  campaignTypes: Choice[];
+  currencies: Choice[];
+  channels: Choice[];
+  industries: Choice[];
+  regions: Choice[];
+}
+
+const LIST_FIELD: Record<string, keyof CampaignOptions> = {
+  brands: "brands",
+  campaign_types: "campaignTypes",
+  currencies: "currencies",
+  channels: "channels",
+  industries: "industries",
+  regions: "regions",
+};
+
+/** Active items of the six lists a campaign uses (list_campaign_options, migration 24). */
+export async function fetchCampaignOptions(): Promise<CampaignOptions> {
+  const options: CampaignOptions = {
+    brands: [],
+    campaignTypes: [],
+    currencies: [],
+    channels: [],
+    industries: [],
+    regions: [],
+  };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("list_campaign_options");
+  if (error) {
+    console.error("list_campaign_options failed:", error.code);
+    return options;
+  }
+  for (const row of (data ?? []) as (Choice & { list_key: string })[]) {
+    const field = LIST_FIELD[row.list_key];
+    if (field) options[field].push({ id: row.id, name: row.name, code: row.code });
+  }
+  return options;
+}
+
+/** People who can own a campaign (needs campaigns.update). */
+export async function fetchCampaignOwners(): Promise<NamedItem[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("list_campaign_owners");
+  if (error) {
+    console.error("list_campaign_owners failed:", error.code);
+    return [];
+  }
+  return ((data ?? []) as { id: string; display_name: string }[]).map((o) => ({
+    id: o.id,
+    name: o.display_name,
+  }));
+}
