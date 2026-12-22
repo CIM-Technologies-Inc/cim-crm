@@ -7,6 +7,7 @@ import {
   KeyRound,
   Layers,
   ListChecks,
+  MapPin,
   Megaphone,
   MessageSquareText,
   SlidersHorizontal,
@@ -260,6 +261,7 @@ const LIST_ICONS: Record<string, LucideIcon> = {
   reasons: MessageSquareText,
   campaign_types: Layers,
   currencies: Coins,
+  regions: MapPin,
 };
 
 async function ListsTab({ listParam }: { listParam: string | undefined }) {

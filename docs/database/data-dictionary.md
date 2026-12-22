@@ -401,6 +401,8 @@ Index: `(setting_id, changed_at DESC)`. The newest row is the current value.
 | `sort_order` | smallint | NN | `0` | |
 | `created_at` | timestamptz | NN | `now()` | |
 
+Rows: Brands, Channels, Industries, Reasons, Campaign types, Currencies (migration 19) and **Regions** (migration 22). **Starting values (migration 22)**, from the Marketing requirements of 2026-12-21: 19 Brands (the document's products and services), 20 Channels (its lead sources; one list serves campaigns and leads), 5 Industries (AEC, Manufacturing, Education, IT, Government) and 6 Regions (NCR, North Luzon, South Luzon, Visayas, Mindanao, International). Obvious spelling slips corrected; no codes. Reasons, Campaign types and Currencies start empty until the team supplies them.
+
 Seed rows: `brands`, `channels`, `industries`, `reasons`, `campaign_types`, `currencies`. A new list is a row added by migration.
 
 ### 11.4 `list_items`

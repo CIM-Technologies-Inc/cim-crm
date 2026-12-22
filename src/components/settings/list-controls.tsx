@@ -123,20 +123,26 @@ export function ListItemsPanel({
             {q ? `No active items match \u201c${query.trim()}\u201d.` : "No active items."}
           </p>
         ) : (
-          <ul
-            aria-label={`Active items in ${list.name}`}
-            className="divide-y divide-line-soft rounded-lg border border-line"
+          // On tablets and wider the items scroll inside the card, so the add form and the
+          // search box stay in view; on phones the page itself scrolls.
+          <div
+            role="region"
+            aria-label={`Active items in ${list.name}, scrollable`}
+            tabIndex={0}
+            className="rounded-lg border border-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:max-h-[max(18rem,calc(100dvh-30rem))] md:overflow-y-auto md:overscroll-contain"
           >
-            {active.map((item) => (
-              <ActiveItem
-                key={item.id}
-                item={item}
-                listName={list.name}
-                canUpdate={canUpdate}
-                onDone={setStatus}
-              />
-            ))}
-          </ul>
+            <ul aria-label={`Active items in ${list.name}`} className="divide-y divide-line-soft">
+              {active.map((item) => (
+                <ActiveItem
+                  key={item.id}
+                  item={item}
+                  listName={list.name}
+                  canUpdate={canUpdate}
+                  onDone={setStatus}
+                />
+              ))}
+            </ul>
+          </div>
         )}
 
         {list.retiredCount > 0 && (
@@ -156,7 +162,7 @@ export function ListItemsPanel({
               ) : (
                 <ul
                   aria-label={`Retired items in ${list.name}`}
-                  className="divide-y divide-line-soft rounded-lg border border-line bg-surface"
+                  className="divide-y divide-line-soft rounded-lg border border-line bg-surface md:max-h-72 md:overflow-y-auto md:overscroll-contain"
                 >
                   {retired.map((item) => (
                     <RetiredItem

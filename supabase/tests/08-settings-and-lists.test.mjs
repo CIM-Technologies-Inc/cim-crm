@@ -10,7 +10,8 @@ import { checker, createTestDb } from "./helpers.mjs";
 const NEW_TABLES = ["settings", "setting_versions", "lists", "list_items"];
 
 test("Settings & Lists", async (tt) => {
-  const { db } = await createTestDb();
+  // Before migration 22 loads the list values, so the lists start empty as migration 19 left them.
+  const { db } = await createTestDb({ until: "20261221090021" });
   const ok = checker(tt);
 
   const q = async (sql) => (await db.query(sql)).rows;
