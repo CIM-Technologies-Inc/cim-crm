@@ -16,9 +16,22 @@ interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id" | 
   label: string;
   error?: string;
   hint?: ReactNode;
+  /**
+   * Required fields show a red asterisk after the label. Turn it off where every field is
+   * obviously required: the sign-in pages and forms with a single field.
+   */
+  hideRequiredMark?: boolean;
 }
 
-export function TextField({ id, name, label, error, hint, ...input }: FieldProps) {
+export function TextField({
+  id,
+  name,
+  label,
+  error,
+  hint,
+  hideRequiredMark,
+  ...input
+}: FieldProps) {
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null]
     .filter(Boolean)
     .join(" ");
@@ -26,6 +39,7 @@ export function TextField({ id, name, label, error, hint, ...input }: FieldProps
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium text-ink">
         {label}
+        {input.required && !hideRequiredMark && <RequiredMark />}
       </label>
       {hint && (
         <div id={`${id}-hint`} className="text-sm text-muted">
@@ -51,6 +65,7 @@ export function PasswordField({
   label,
   error,
   hint,
+  hideRequiredMark,
   "aria-describedby": extraDescribedBy,
   ...input
 }: FieldProps) {
@@ -62,6 +77,7 @@ export function PasswordField({
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium text-ink">
         {label}
+        {input.required && !hideRequiredMark && <RequiredMark />}
       </label>
       {hint && (
         <div id={`${id}-hint`} className="text-sm text-muted">
@@ -121,6 +137,7 @@ export function SelectField({
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium text-ink">
         {label}
+        {required && <RequiredMark />}
       </label>
       <Select
         id={id}
@@ -156,6 +173,18 @@ export function RequiredMark({ text = "required" }: { text?: string }) {
       </span>
       <span className="sr-only"> ({text})</span>
     </>
+  );
+}
+
+/** The line at the top of a form that explains the asterisk. */
+export function RequiredLegend() {
+  return (
+    <p className="text-[13px] text-muted">
+      <span aria-hidden="true" className="font-semibold text-danger">
+        *
+      </span>{" "}
+      Required
+    </p>
   );
 }
 

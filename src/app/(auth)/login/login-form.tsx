@@ -52,6 +52,7 @@ export function LoginForm({ next, notice }: { next?: string; notice?: React.Reac
         autoComplete="username"
         inputMode="email"
         required
+        hideRequiredMark
         defaultValue={state.email}
         error={fieldErrors?.email}
       />
@@ -61,6 +62,7 @@ export function LoginForm({ next, notice }: { next?: string; notice?: React.Reac
         label="Password"
         autoComplete="current-password"
         required
+        hideRequiredMark
         error={fieldErrors?.password}
       />
       <SubmitButton pending={pending} pendingText="Signing in…">

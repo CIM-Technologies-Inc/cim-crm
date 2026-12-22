@@ -5,7 +5,13 @@
 import Link from "next/link";
 import { useActionState, useState, type FormEvent } from "react";
 
-import { FormMessage, SelectField, SubmitButton, TextField } from "@/components/forms/form-fields";
+import {
+  FormMessage,
+  RequiredLegend,
+  SelectField,
+  SubmitButton,
+  TextField,
+} from "@/components/forms/form-fields";
 import { TemporaryPasswordPanel } from "@/components/users/temporary-password-panel";
 import { buttonClass } from "@/components/ui/button";
 import {
@@ -53,6 +59,7 @@ function CreateUserForm({
 
   return (
     <form action={formAction} onSubmit={onSubmit} noValidate className="max-w-lg space-y-4">
+      <RequiredLegend />
       {state.error && !clientErrors && <FormMessage tone="error">{state.error}</FormMessage>}
       <TextField
         id="email"

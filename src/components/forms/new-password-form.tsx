@@ -52,6 +52,7 @@ export function NewPasswordForm({
         label="New password"
         autoComplete="new-password"
         required
+        hideRequiredMark
         aria-describedby="password-rules"
         error={fieldErrors?.password}
       />
@@ -61,6 +62,7 @@ export function NewPasswordForm({
         label="Confirm new password"
         autoComplete="new-password"
         required
+        hideRequiredMark
         error={fieldErrors?.confirm}
       />
       <SubmitButton pending={pending} pendingText="Saving…">

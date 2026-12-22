@@ -27,7 +27,13 @@ import {
   updateRole,
   type RoleActionState,
 } from "@/app/(app)/admin/roles/actions";
-import { FieldError, FormMessage, SubmitButton } from "@/components/forms/form-fields";
+import {
+  FieldError,
+  FormMessage,
+  RequiredLegend,
+  RequiredMark,
+  SubmitButton,
+} from "@/components/forms/form-fields";
 import { buttonClass } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LocalDateTime } from "@/components/ui/local-date-time";
@@ -426,9 +432,11 @@ function RoleFields({
   const id = useId();
   return (
     <div className="space-y-3">
+      <RequiredLegend />
       <div className="space-y-1.5">
         <label htmlFor={`${id}-name`} className="block text-sm font-medium text-ink">
           Name
+          <RequiredMark />
         </label>
         <input
           id={`${id}-name`}

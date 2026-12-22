@@ -60,6 +60,7 @@ export function ForgotPasswordForm({ notice }: { notice?: React.ReactNode }) {
         autoComplete="username"
         inputMode="email"
         required
+        hideRequiredMark
         defaultValue={state.email}
         error={clientError ?? state.fieldErrors?.email}
       />

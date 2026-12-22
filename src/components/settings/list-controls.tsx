@@ -14,7 +14,13 @@ import {
   updateListItem,
   type ListActionState,
 } from "@/app/(app)/admin/settings/actions";
-import { FieldError, FormMessage, SubmitButton } from "@/components/forms/form-fields";
+import {
+  FieldError,
+  FormMessage,
+  RequiredLegend,
+  RequiredMark,
+  SubmitButton,
+} from "@/components/forms/form-fields";
 import { buttonClass } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LocalDateTime } from "@/components/ui/local-date-time";
@@ -221,6 +227,7 @@ function ItemFields({
       <div className="space-y-1.5">
         <label htmlFor={`${id}-name`} className="block text-sm font-medium text-ink">
           Name
+          <RequiredMark />
         </label>
         <input
           id={`${id}-name`}
@@ -267,6 +274,7 @@ function AddItemForm({ list }: { list: ListView }) {
       aria-label={`Add an item to ${list.name}`}
       className="space-y-3 rounded-lg bg-surface p-3"
     >
+      <RequiredLegend />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
           <ItemFields state={state} />
@@ -332,6 +340,7 @@ function ActiveItem({
     return (
       <li className="p-3">
         <form action={editAction} className="space-y-3">
+          <RequiredLegend />
           <ItemFields state={editState} defaults={item} autoFocus />
           {editState.error && <FormMessage tone="error">{editState.error}</FormMessage>}
           <div className="flex flex-wrap gap-2">

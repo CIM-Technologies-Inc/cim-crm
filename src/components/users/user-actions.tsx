@@ -96,6 +96,7 @@ export function DisplayNameEditor({
         defaultValue={name}
         maxLength={DISPLAY_NAME_MAX}
         required
+        hideRequiredMark
         autoFocus
         autoComplete="off"
         error={state.fieldError}
