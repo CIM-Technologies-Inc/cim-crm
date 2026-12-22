@@ -1,7 +1,7 @@
-// The change-history events the system records (migrations 5, 8, 9, 12, 19) and how the
-// Change History filter names them. Groups match list_audit_logs: 'changes' is every
-// user.* event, 'sign_ins' every auth.* event, 'settings' every setting.* event and
-// 'lists' every list_item.* event.
+// The change-history events the system records (migrations 5, 8, 9, 12, 19, 21) and how
+// the Change History filter names them. Groups match list_audit_logs: 'changes' is every
+// user.* event, 'sign_ins' every auth.* event, 'settings' every setting.* event, 'lists'
+// every list_item.* event and 'roles' every role.* event.
 export const EVENT_GROUPS = [
   {
     key: "changes",
@@ -48,6 +48,19 @@ export const EVENT_GROUPS = [
       { key: "list_item.updated", label: "List item changed" },
       { key: "list_item.retired", label: "List item retired" },
       { key: "list_item.restored", label: "List item restored" },
+    ],
+  },
+  {
+    key: "roles",
+    label: "All role changes",
+    groupLabel: "Roles",
+    events: [
+      { key: "role.created", label: "Role added" },
+      { key: "role.updated", label: "Role renamed or described" },
+      { key: "role.permissions_changed", label: "Role permissions changed" },
+      { key: "role.permissions_restored", label: "Role permissions restored" },
+      { key: "role.retired", label: "Role retired" },
+      { key: "role.restored", label: "Role restored" },
     ],
   },
 ] as const;

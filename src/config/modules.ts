@@ -183,7 +183,7 @@ export const MODULES = [
     icon: "shield-check",
     status: "available",
     permission: "roles.view",
-    description: "See each role and what it is allowed to do.",
+    description: "Manage roles and what each one is allowed to do.",
   },
   {
     key: "admin_change_history",

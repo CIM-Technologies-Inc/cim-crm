@@ -4,10 +4,11 @@
 |---|---|
 | Status | **Approved by the team on 2026-12-14** (kickoff §13 review gate). Only the Administrator's permissions are confirmed; the ❓ cells stay open (OD-5, Proposal DP-15) |
 | Sources | Kickoff (2026-12-14) §2.2, §6, §7.4, §9; Proposal §13.1 (background) |
-| Rule | Code checks **permission keys only**, never role keys or names. This matrix is data (`role_permissions` seed) and can change without code changes |
+| Rule | Code checks **permission keys only**, never role keys or names. This matrix is data (`role_permissions`) and can change without code changes: since migration 21 an Administrator changes it on **Administration › Roles & Permissions** (OD-2). This document shows the starting defaults; the live matrix is on that screen, and every change is in Change History |
 | v2 change | `users.invite` → `users.create`; temporary-password reset added under `users.update` (OD-25) |
 | v3 change (2026-12-18) | `settings.view`, `settings.update` and `lists.update` added with Settings & Lists (migration 19, OD-45), Administrator only. **Needs the team's review** |
 | v4 change (2026-12-21) | **The Marketing team's roles** (migration 20, OD-5, open-decisions note C): Marketing Director, Marketing Specialist, Marketing Associate and Marketing Intern added; Marketing Staff retired. **Management** gets the four view permissions (product owner's decision 2026-12-21). Every other role still gets none. Permissions become editable on screen later (OD-2) |
+| v5 change (2026-12-21) | **`roles.update`** added (migration 21, OD-2), Administrator only: add, rename, retire and restore roles and change their permissions on screen. Nobody can change their own role, and every change keeps someone active who can assign and edit roles (ERD D20) |
 
 ## 1. Permissions and what each one allows
 
@@ -17,8 +18,9 @@
 | `users.create` | Create an account with email, display name, role and a temporary password (shown once) | Users › Create user |
 | `users.update` | Edit another user's display name; **set a new temporary password** for another user (proposed, OD-25) | User detail |
 | `users.deactivate` | Deactivate **and reactivate** a user (proposed pairing, OD-18) | User detail |
-| `roles.view` | See roles and which permissions each role grants | Administration › Roles & Permissions (view only) |
+| `roles.view` | See roles, which permissions each role grants, and each role's history | Administration › Roles & Permissions (read-only without `roles.update`) |
 | `roles.assign` | Change another user's role (choosing the role when creating a user is covered by `users.create`; see OD-19) | User detail |
+| `roles.update` | Add, rename, retire and restore roles, and change what each role can do. Not for the editor's own role (ERD D20) | Administration › Roles & Permissions |
 | `audit_logs.view` | See the change history for users and access | Administration › Change History; history tab on User detail |
 | `settings.view` | See the settings, their history, and the editable lists. Also shows the Settings & Lists menu item (OD-41) | Administration › Settings & Lists |
 | `settings.update` | Change a setting within its allowed range, and restore an earlier value | Settings & Lists › Settings |
@@ -41,6 +43,7 @@ Roles in screen order. Marketing Staff was retired by migration 20 (it grants no
 | `users.deactivate` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `roles.view` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `roles.assign` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `roles.update` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `audit_logs.view` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `settings.view` | ✅ | ✅ | ❌ ❓ | ❌ ❓ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `settings.update` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -48,7 +51,7 @@ Roles in screen order. Marketing Staff was retired by migration 20 (it grants no
 
 - **Administrator: confirmed** by kickoff §2.2 ("Seed full permissions for the Administrator only") and Proposal §13.1.
 - **Management: view only** in the admin area (users, roles, change history, settings), by the product owner's decision of 2026-12-21. The Marketing document gives Management "everything"; with today's permissions that would make Management a full Administrator, so each module adds Management's access when it is built.
-- **Every other role gets nothing for now.** The roles exist, are active and can be assigned. Their access in note C of [open-decisions.md](../decisions/open-decisions.md) is added with each module (campaigns, leads, analytics), and becomes editable on screen with OD-2.
+- **Every other role gets nothing for now.** The roles exist, are active and can be assigned. Their access in note C of [open-decisions.md](../decisions/open-decisions.md) is added with each module (campaigns, leads, analytics), and can be changed on screen (OD-2, migration 21).
 - **Settings & Lists:** the Marketing document says Specialists, Associates and Interns cannot access settings. Whether the Director or Manager maintains the lists is still open (OD-45), hence the ❓; until then lists stay Administrator only. Changing system settings (`settings.update`) stays with the Administrator.
 
 ### Where the application checks permissions

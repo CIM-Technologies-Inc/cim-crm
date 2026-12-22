@@ -31,6 +31,7 @@ Each step is one timestamped migration file, small enough to review on its own.
 | 18 | `m1a_session_state` | **Forward fix to 15:** Supabase Auth deletes a user's sessions when an Administrator sets a new password, so the session lookup found nothing. `private.session_state()`; `my_account_state()` also reports `session_ended` | 15 |
 | 19 | `m1a_settings_and_lists` | `settings`, `setting_versions`, `lists`, `list_items` with RLS; `settings.view`, `settings.update`, `lists.update` (Administrator); the settings and list functions; `temporary_password_lifetime()` and `my_account_state()` read the settings; Settings and Lists in the change history. Built ahead of kickoff §4.2 (OD-45) | 5, 6, 17 |
 | 20 | `m1a_marketing_roles` | **Reference data:** the Marketing team's roles (OD-5): adds Marketing Director, Marketing Specialist, Marketing Associate and Marketing Intern, describes and orders every role, retires Marketing Staff (stops if a user still holds it), and gives Management the four view permissions. No schema change | 10, 19 |
+| 21 | `m1a_roles_editor` | Editable Roles & Permissions (OD-2, ERD D20): `permissions.label`, unique role names, `roles.update` (Administrator), `create_role`, `update_role`, `set_role_permissions`, `restore_role_permissions`, `retire_role`, `restore_role`, `list_role_history`; `role.*` change-history details and the Roles filter in `list_audit_logs` | 5, 6, 17, 19, 20 |
 
 ## 2. Seed strategy
 
@@ -41,7 +42,7 @@ Each step is one timestamped migration file, small enough to review on its own.
 | Settings (two rows with their starting versions) and the six lists (no items) | Migration 19 (idempotent) | All |
 | First (bootstrap) Administrator | `pnpm bootstrap:admin` (`supabase/seed/bootstrap-admin.mjs`): asks for the email and display name in the terminal, generates a 16-character temporary password, creates the account with `role_key: administrator`, and shows the password once (`createUser` with provisioning data and no actor). The provisioning trigger accepts a missing actor **only while `profiles` is empty**. The bootstrap admin must change the temporary password at first sign-in like everyone else, **within 24 hours** (OD-12). If it expires, use Forgot password: the script cannot run again once `profiles` has a row | Each environment once |
 
-**Changing the matrix later:** a migration inserting or deleting `role_permissions` rows. **Adding a role or permission** (e.g. `campaigns.view` when Campaigns is built): a migration inserting rows. **Retiring a role:** a migration setting `is_active = false`, which fails if users still hold it.
+**Changing the matrix later:** on screen since migration 21 (Administration › Roles & Permissions), recorded in Change History. **Adding a role, or retiring one:** on screen too. **Adding a permission** (e.g. `campaigns.view` when Campaigns is built): a migration inserting the row with its `label`, and any default grants.
 
 ## 3. Rollback / forward-fix approach
 

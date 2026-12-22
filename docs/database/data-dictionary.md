@@ -60,12 +60,12 @@ User Management's **"Password not yet changed"** indicator = `must_change_passwo
 |---|---|---|---|---|
 | `id` | uuid | NN | `gen_random_uuid()` | **PK** |
 | `key` | text | NN | (none) | **UK**. `CHECK (key ~ '^[a-z][a-z0-9_]{1,49}$')`. Stable, never renamed |
-| `name` | text | NN | (none) | Display name, can be renamed |
+| `name` | text | NN | (none) | Display name, can be renamed. Unique ignoring case and surrounding spaces (`roles_name_lower_key`, migration 21) |
 | `description` | text | null | (none) | |
 | `is_active` | boolean | NN | `true` | Retire instead of delete. A retired role grants no permissions and cannot be newly assigned |
-| `is_system` | boolean | NN | `true` | System roles and their permissions are read-only in M1A (kickoff §6.2) |
+| `is_system` | boolean | NN | `true` | `true` = created by a migration; `false` = added on the Roles & Permissions screen. Both are editable since migration 21 (OD-2) |
 | `sort_order` | smallint | NN | `0` | Display order |
-| `created_at` / `updated_at` | timestamptz | NN | `now()` | |
+| `created_at` / `updated_at` | timestamptz | NN | `now()` | `updated_at` is also the role's **version**: a permission change sets it, and `set_role_permissions` refuses a save based on an older one (ERD D20) |
 
 Seed rows (migration 10): `administrator` (Administrator), `marketing_manager` (Marketing Manager), `marketing_staff` (Marketing Staff), `sales_manager` (Sales Manager), `sales_representative` (Sales Representative), `management` (Management).
 
@@ -79,10 +79,11 @@ Seed rows (migration 10): `administrator` (Administrator), `marketing_manager` (
 | `key` | text | NN | (none) | **UK**. `CHECK (key = module \|\| '.' \|\| action)` |
 | `module` | text | NN | (none) | `CHECK (module ~ '^[a-z][a-z_]*$')` |
 | `action` | text | NN | (none) | `CHECK (action ~ '^[a-z][a-z_]*$')` |
+| `label` | text | null | (none) | Short name shown on Roles & Permissions and in change-history details, for example "View users" (migration 21). `CHECK` 1–80 characters when set; readers fall back to `description`. Every permission has one; each new permission should set it |
 | `description` | text | NN | (none) | Plain-language meaning shown on Roles & Permissions |
 | `created_at` | timestamptz | NN | `now()` | |
 
-Seed rows (kickoff §6.1): `users.view`, `users.create`, `users.update`, `users.deactivate`, `roles.view`, `roles.assign`, `audit_logs.view`. Migration 19 adds `settings.view`, `settings.update` and `lists.update` (§11). Each later module adds its own keys (for example `campaigns.view`) as new rows (kickoff §4.3).
+Seed rows (kickoff §6.1): `users.view`, `users.create`, `users.update`, `users.deactivate`, `roles.view`, `roles.assign`, `audit_logs.view`. Migration 19 adds `settings.view`, `settings.update` and `lists.update` (§11); migration 21 adds `roles.update` (§12). Each later module adds its own keys (for example `campaigns.view`) as new rows (kickoff §4.3).
 
 ## 5. `role_permissions`
 
@@ -91,7 +92,7 @@ Seed rows (kickoff §6.1): `users.view`, `users.create`, `users.update`, `users.
 | `role_id` | uuid | NN | (none) | **PK (part)**. **FK →** `roles.id` `ON DELETE RESTRICT` |
 | `permission_id` | uuid | NN | (none) | **PK (part)**. **FK →** `permissions.id` `ON DELETE RESTRICT` |
 | `created_at` | timestamptz | NN | `now()` | |
-| `created_by` | uuid | null | (none) | **FK →** `profiles.id`. Null for seed rows |
+| `created_by` | uuid | null | (none) | **FK →** `profiles.id`. Null for seed rows; the Administrator who granted it on screen otherwise |
 
 Index: btree on `permission_id` (reverse lookup for the last-administrator check).
 
@@ -150,6 +151,9 @@ Immutability: ERD D11. **Never stored:** passwords (temporary or own), tokens, r
 | `setting.changed` / `setting.restored` | user | A setting changed, or an earlier value was restored (migration 19). `resource_type = 'setting'` | `update_setting` / `restore_setting_version` | value from/to |
 | `list_item.created` / `list_item.updated` | user | A list item was added, or its name or code changed. `resource_type = 'list_item'` | `create_list_item` / `update_list_item` | name and code from/to (only the fields that changed) |
 | `list_item.retired` / `list_item.restored` | user | A list item was retired or brought back | `retire_list_item` / `restore_list_item` | the item's name |
+| `role.created` / `role.updated` | user | A role was added, or renamed or described (migration 21). `resource_type = 'role'` | `create_role` / `update_role` | name (and description) from/to; on add, the copied permissions and `copied_from` |
+| `role.permissions_changed` / `role.permissions_restored` | user | A role's permissions were set on screen, or put back from its history | `set_role_permissions` / `restore_role_permissions` | the full permission keys from/to; the detail lists what was added and removed |
+| `role.retired` / `role.restored` | user | A role was retired or brought back | `retire_role` / `restore_role` | the role's name |
 
 Password events written by the trigger cannot be skipped. A user who changes their password directly through the Auth API, outside our pages, is still recorded and still has the flag cleared. Failed sign-ins are not copied into `audit_logs`; Supabase Auth keeps its own logs (OD-14).
 
@@ -181,8 +185,8 @@ Password events written by the trigger cannot be skipped. A user who changes the
 | `list_users(p_search, p_role_id, p_status, p_sort, p_desc, p_limit, p_offset)` | definer, stable, `authenticated` only (migration 14) | Kickoff §7.4 Users list. Requires `users.view` (checked inside). Search name/email (plain "contains"; `%` and `_` matched literally; max 100 characters), filter by role and status, sort by `name`, `email`, `last_sign_in` or `created`, page size 1-100. Returns the profile fields shown in the list, the current role, `total_count`, and **only `last_sign_in_at` from `auth.users`**. Writes nothing |
 | `get_user_detail(p_user_id)` | definer, stable, `authenticated` only (migration 15) | User page. Requires `users.view`. One user's profile, current role, who created or deactivated them, and **only `last_sign_in_at` from `auth.users`** |
 | `list_user_history(p_user_id, p_kind, p_limit, p_offset)` | definer, stable, `authenticated` only (migrations 15–17) | Recent activity on the user page. Requires `audit_logs.view`. `p_kind`: `all`, `changes` (`user.*`) or `sign_ins` (`auth.*`); page size 1–100. Returns the stored summary and a readable detail, never `metadata` or `request_id` |
-| `list_audit_logs(p_from, p_to, p_tz, p_event, p_about, p_actor, p_limit, p_offset)` | definer, stable, `authenticated` only (migrations 17, 19) | Change History screen. Requires `audit_logs.view`. Date range as calendar days in the reader's time zone (checked against `pg_timezone_names`); event: a group (`changes`, `sign_ins`, `settings`, `lists`) or one action; "about" matches a user's name or email, a setting's name or a list item's name; "done by" matches the actor; plain "contains" search, max 100 characters; page size 1–100. `about_id` is set for users only (the screen links it to the user page) |
-| `private.audit_detail(p_action, p_changes)` | invoker, stable, not granted to clients (migrations 17, 19) | The short readable detail shown next to a change, for example "Marketing Staff → Marketing Manager", "8 → 10" or "Acme → Acme Corp" |
+| `list_audit_logs(p_from, p_to, p_tz, p_event, p_about, p_actor, p_limit, p_offset)` | definer, stable, `authenticated` only (migrations 17, 19) | Change History screen. Requires `audit_logs.view`. Date range as calendar days in the reader's time zone (checked against `pg_timezone_names`); event: a group (`changes`, `sign_ins`, `settings`, `lists`, `roles`) or one action; "about" matches a user's name or email, a setting's name, a list item's name or a role's name (migration 21); "done by" matches the actor; plain "contains" search, max 100 characters; page size 1–100. `about_id` is set for users only (the screen links it to the user page) |
+| `private.audit_detail(p_action, p_changes)` | invoker, stable, not granted to clients (migrations 17, 19, 21) | The short readable detail shown next to a change, for example "Marketing Staff → Marketing Manager", "8 → 10", "Acme → Acme Corp" or "Added: View users; Removed: View the change history" |
 | `private.session_predates_temp_password(p_user, p_session)` | invoker, stable, not granted to clients (migration 15) | Used by the access token hook: true when the session started before the user's current temporary password (ERD D19) |
 | `private.session_state(p_user, p_session, p_issued_at)` | invoker, stable, not granted to clients (migration 18) | `ok`, `superseded` (the session, or the token if Supabase already deleted the session, is older than the current temporary password) or `ended` (the session no longer exists). Used by `my_account_state()` |
 | `private.handle_auth_user_updated()` | trigger, `auth.users` update | ERD D8: email sync. Own password change → clear the flag and `temp_password_set_at`, set `password_changed_at`, audit. Administrator reset → set the flag and a new `temp_password_set_at`, audit. Recovery email sent → `auth.password_reset_requested` |
@@ -429,3 +433,18 @@ Unique key `(list_key, id)`: a later table links to an item with a two-column fo
 | `retire_list_item(p_item_id, p_request_id)` / `restore_list_item(…)` | definer, `authenticated` | Requires `lists.update`. Returns false when the item already has that status; writes `list_item.retired` / `list_item.restored` |
 | `private.setting_integer(p_key, p_fallback)` | invoker, stable, not granted to clients | A whole-number setting, or the fallback if it is missing or unreadable. Used by `temporary_password_lifetime()` and `my_account_state()` |
 | `private.apply_setting(…)`, `private.check_list_item(…)`, `private.set_list_item_status(…)` | not granted to clients | Shared steps of the functions above |
+
+## 12. Role editing (built, migration 21)
+
+Roles & Permissions became editable on 2026-12-21 (OD-2, ERD D20). No new tables: roles and their permissions stay in §3–§5, and the history is `audit_logs` (§7.1, `role.*`).
+
+| Function | Security | Purpose |
+|---|---|---|
+| `create_role(p_name, p_description, p_copy_from, p_request_id)` | definer, `authenticated` | Requires `roles.update`. Trims and checks the name (1–100 characters, unique ignoring case: `23505`) and description (up to 300). The key is made from the name and kept unique; `is_system = false`. With `p_copy_from`, the new role starts with that role's permissions (`P0002` if it does not exist). Writes `role.created`; returns the id |
+| `update_role(p_role_id, p_name, p_description, p_request_id)` | definer, `authenticated` | Requires `roles.update`. Rename or change the description, same checks; returns false when nothing changed; writes `role.updated` |
+| `set_role_permissions(p_role_id, p_permission_keys, p_version, p_request_id)` | definer, `authenticated` | Requires `roles.update`. Sets exactly the given permissions. Refused for the editor's own role (`42501`), a retired role (`22023`), an unknown key (`22023`), or when `p_version` is not the role's current `updated_at` (`40001`, changed by someone else). Returns false when nothing changed; writes `role.permissions_changed` |
+| `restore_role_permissions(p_history_id, p_request_id)` | definer, `authenticated` | Requires `roles.update`. Puts back the permissions the role had **just before** a `role.permissions_changed` or `role.permissions_restored` entry (`P0002` for any other entry). Same own-role and retired-role rules; writes `role.permissions_restored` |
+| `retire_role(p_role_id, p_request_id)` / `restore_role(…)` | definer, `authenticated` | Requires `roles.update`. Retire is refused for the editor's own role (`42501`) and while users hold the role (`23514`, "Move the N users…"). Returns false when the role already has that status; writes `role.retired` / `role.restored` |
+| `list_role_history(p_role_id, p_limit, p_offset)` | definer, stable, `authenticated` | Requires `roles.view`. One role's `role.*` entries, newest first, with readable detail, who did it and whether it can be restored; page size 1–100 |
+| `private.assert_role_admins_remain()` | not granted to clients | Run after every permission change and retire/restore: refuses (`23514`) if no active user would keep `roles.assign` (`assert_admin_remains`, ERD D5) or `roles.update` |
+| `private.assert_not_own_role(…)`, `private.apply_role_permissions(…)`, `private.check_role(…)`, `private.new_role_key(…)`, `private.role_permission_keys(…)`, `private.set_role_status(…)`, `private.permission_labels(…)` | not granted to clients | Shared steps of the functions above |

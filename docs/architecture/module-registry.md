@@ -47,7 +47,7 @@
 | 13 | `approvals` | Approvals | Measure & Control | `/approvals` | `badge-check` | coming_soon | `null` | Request and give approvals. |
 | 14 | `reports_analytics` | Reports & Analytics | Measure & Control | `/reports` | `chart-column` | coming_soon | `null` | View dashboards and reports on marketing performance. |
 | 15 | `admin_users` | Users | Administration | `/admin/users` | `users` | **available** | `users.view` | Create and manage user accounts. |
-| 16 | `admin_roles` | Roles & Permissions | Administration | `/admin/roles` | `shield-check` | **available** (view only) | `roles.view` | See each role and what it is allowed to do. |
+| 16 | `admin_roles` | Roles & Permissions | Administration | `/admin/roles` | `shield-check` | **available** (editable with `roles.update` since migration 21, OD-2) | `roles.view` | Manage roles and what each one is allowed to do. |
 | 17 | `admin_change_history` | Change History | Administration | `/admin/change-history` | `history` | **available** | `audit_logs.view` | See who changed what, and when. |
 | 18 | `admin_settings` | Settings & Lists | Administration | `/admin/settings` | `settings` | **available** (since 2026-12-17, OD-45) | `settings.view` | Change system settings and the editable lists. |
 

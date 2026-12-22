@@ -267,12 +267,11 @@ flowchart LR
   - sign-in, set password, idle sign-out, sign-out;
   - Users list; create user with a one-time temporary password;
   - user page with recent activity; edit, change role, deactivate and reactivate; admin reset of temporary passwords;
-  - Roles & Permissions (view only); Change History search;
-  - Settings with history and restore; the lists database (OD-45);
-  - 514 automated database tests with CI.
+  - Roles & Permissions, editable by the Administrator with history and restore (OD-2); the Marketing team's roles (OD-5); Change History search;
+  - Settings with history and restore; the Lists screen (OD-45);
+  - 594 automated database tests with CI.
 - **M1, open:**
   - Forgot password (waits on SMTP);
-  - the Lists screen;
   - backups (waits on OD-46);
   - a check with a test account for each role;
   - the live environment (waits on OD-9).
