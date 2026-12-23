@@ -23,6 +23,7 @@ import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ListItemsPanel } from "@/components/settings/list-controls";
 import { SettingEditor, SettingHistoryPanel } from "@/components/settings/setting-controls";
 import { LocalDateTime } from "@/components/ui/local-date-time";
+import { ViewOnlyTag } from "@/components/ui/view-only-tag";
 import { MODULES } from "@/config/modules";
 import { can } from "@/lib/authorization/server";
 import {
@@ -65,7 +66,7 @@ const SETTING_UI: Record<string, { icon: LucideIcon; effect: string }> = {
 export default function SettingsPage({ searchParams }: PageProps<"/admin/settings">) {
   return (
     <>
-      <PageHeader title={PAGE.label} description={PAGE.description} />
+      <PageHeader title={PAGE.label} />
       <PageBody>
         <Suspense fallback={<ContentLoading label="Loading settings…" rows={6} />}>
           <Content searchParams={searchParams} />
@@ -144,9 +145,7 @@ async function SettingsTab() {
       <h2 id="settings-heading" className="sr-only">
         Settings
       </h2>
-      {!canUpdate && (
-        <p className="text-sm text-muted">Your role can view settings but not change them.</p>
-      )}
+      {!canUpdate && <ViewOnlyTag meaning="Your role can view settings but not change them." />}
       <ul className="grid gap-4 md:grid-cols-2">
         {settings.map((s) => (
           <SettingCard

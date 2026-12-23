@@ -32,7 +32,6 @@ export default function UsersPage({ searchParams }: PageProps<"/admin/users">) {
     <>
       <PageHeader
         title={PAGE.label}
-        description={PAGE.description}
         actions={
           <Suspense fallback={null}>
             <NewUserButton />

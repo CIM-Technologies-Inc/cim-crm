@@ -35,7 +35,7 @@ type View = (typeof VIEWS)[number]["key"];
 export default function RolesPage({ searchParams }: PageProps<"/admin/roles">) {
   return (
     <>
-      <PageHeader title={PAGE.label} description={PAGE.description} />
+      <PageHeader title={PAGE.label} />
       <PageBody>
         <Suspense fallback={<ContentLoading label="Loading roles…" rows={8} />}>
           <Content searchParams={searchParams} />

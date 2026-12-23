@@ -9,6 +9,7 @@ import { buttonClass } from "@/components/ui/button";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import { Avatar, LastSignIn, UserStatusDot } from "@/components/users/user-bits";
 import { HistoryList } from "@/components/users/history-list";
+import { ViewOnlyTag } from "@/components/ui/view-only-tag";
 import {
   DisplayNameEditor,
   PasswordReset,
@@ -125,7 +126,7 @@ async function UserContent({
       <PageBody>
         <div className="max-w-3xl space-y-8">
           {!canUpdate && !canAssign && !canDeactivate && (
-            <p className="text-sm text-muted">Your role can view users but not change them.</p>
+            <ViewOnlyTag meaning="Your role can view users but not change them." />
           )}
           <Profile user={user} controls={controls} />
           {canDeactivate && (

@@ -6,11 +6,14 @@
 // icons-only on tablets (1024-1279px). Phones: a slim top bar and a slide-in menu.
 // Rail styles are plain Tailwind classes on data-rail (auto | yes | no), so the first paint is
 // already right and nothing jumps after loading.
+// Modules that work are listed in their groups; the "coming soon" ones are folded into one
+// closed group at the bottom (still visible to everyone, kickoff §8.2 and OD-5). It opens
+// with a click, and is open whenever one of its pages is the current page.
 import Image from "next/image";
 import NextLink from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, Hourglass, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 
 import { APP_NAME, SIDEBAR_COOKIE, type SidebarRail } from "@/config/app";
 import { MODULE_GROUPS, visibleModules, type ModuleEntry } from "@/config/modules";
@@ -225,10 +228,12 @@ function NavList({
   onTip: (label: string, el: HTMLElement) => void;
   onTipEnd: () => void;
 }) {
-  const ungrouped = modules.filter((m) => m.group === null);
+  const ready = modules.filter((m) => m.status !== "coming_soon");
+  const soon = modules.filter((m) => m.status === "coming_soon");
+  const ungrouped = ready.filter((m) => m.group === null);
   const groups = MODULE_GROUPS.map((group) => ({
     group,
-    items: modules.filter((m) => m.group === group),
+    items: ready.filter((m) => m.group === group),
   })).filter((g) => g.items.length > 0);
   const item = (m: ModuleEntry) => (
     <NavItem
@@ -256,7 +261,68 @@ function NavList({
           <ul className="space-y-px">{items.map(item)}</ul>
         </section>
       ))}
+      {soon.length > 0 && (
+        <ComingSoonGroup
+          items={soon}
+          pathname={pathname}
+          onTip={onTip}
+          onTipEnd={onTipEnd}
+          renderItem={item}
+        />
+      )}
     </div>
+  );
+}
+
+function isActive(m: ModuleEntry, pathname: string) {
+  return pathname === m.path || pathname.startsWith(`${m.path}/`);
+}
+
+/** The modules not built yet, in one group that starts closed. */
+function ComingSoonGroup({
+  items,
+  pathname,
+  onTip,
+  onTipEnd,
+  renderItem,
+}: {
+  items: readonly ModuleEntry[];
+  pathname: string;
+  onTip: (label: string, el: HTMLElement) => void;
+  onTipEnd: () => void;
+  renderItem: (m: ModuleEntry) => ReactNode;
+}) {
+  const [opened, setOpened] = useState(false);
+  const listId = useId();
+  const open = opened || items.some((m) => isActive(m, pathname));
+  const label = `Coming soon (${items.length})`;
+  return (
+    <section aria-label="Coming soon" className="mt-4 border-t border-sidebar-line pt-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpened(!open)}
+        onMouseEnter={(e) => onTip(label, e.currentTarget)}
+        onMouseLeave={onTipEnd}
+        onFocus={(e) => onTip(label, e.currentTarget)}
+        onBlur={onTipEnd}
+        className={`flex h-11 w-full items-center gap-2.5 rounded-md px-2.5 text-sm text-muted hover:bg-sidebar-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand lg:h-9 ${RAIL_ITEM}`}
+      >
+        <Hourglass aria-hidden="true" className="size-[18px] shrink-0" />
+        <span className={`min-w-0 flex-1 truncate text-left ${FULL_ONLY}`}>{label}</span>
+        <ChevronDown
+          aria-hidden="true"
+          className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""} ${FULL_ONLY}`}
+        />
+        <span className={`sr-only ${RAIL_ONLY_BLOCK}`}>{label}</span>
+      </button>
+      {open && (
+        <ul id={listId} className="mt-px space-y-px">
+          {items.map(renderItem)}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -273,7 +339,7 @@ function NavItem({
   onTip: (label: string, el: HTMLElement) => void;
   onTipEnd: () => void;
 }) {
-  const active = pathname === m.path || pathname.startsWith(`${m.path}/`);
+  const active = isActive(m, pathname);
   const soon = m.status === "coming_soon";
   return (
     <li>
@@ -296,7 +362,6 @@ function NavItem({
           className={`size-[18px] shrink-0 ${active ? "text-brand" : "text-muted"}`}
         />
         <span className={`min-w-0 flex-1 truncate ${FULL_ONLY}`}>{m.label}</span>
-        {soon && <span className={`text-[11px] font-normal text-muted ${FULL_ONLY}`}>Soon</span>}
         {/* Icons-only mode hides the words above, so screen readers still get the name. */}
         <span className={`sr-only ${RAIL_ONLY_BLOCK}`}>
           {m.label}

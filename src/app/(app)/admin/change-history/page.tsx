@@ -32,7 +32,7 @@ const PAGE = MODULES.find((m) => m.key === "admin_change_history")!;
 export default function ChangeHistoryPage({ searchParams }: PageProps<"/admin/change-history">) {
   return (
     <>
-      <PageHeader title={PAGE.label} description={PAGE.description} />
+      <PageHeader title={PAGE.label} />
       <PageBody>
         <Suspense fallback={<ContentLoading label="Loading change history…" rows={8} />}>
           <Content searchParams={searchParams} />

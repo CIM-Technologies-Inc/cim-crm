@@ -39,6 +39,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import { controlClass } from "@/components/ui/select";
 import { StatusDot } from "@/components/ui/status-dot";
+import { ViewOnlyTag } from "@/components/ui/view-only-tag";
 import { EVENT_GROUPS } from "@/lib/audit/events";
 
 export interface EditableRole {
@@ -220,7 +221,7 @@ export function RoleEditor({
       {(!canUpdate || isOwnRole || !role.isActive) && (
         <div className="px-5 pt-4">
           {!canUpdate ? (
-            <Notice>Your role can view roles but not change them.</Notice>
+            <ViewOnlyTag meaning="Your role can view roles but not change them." />
           ) : isOwnRole ? (
             <Notice>
               This is your own role, so you can&apos;t change it. Another Administrator, on a

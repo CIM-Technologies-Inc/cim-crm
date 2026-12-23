@@ -25,6 +25,7 @@ import { buttonClass } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import { controlClass } from "@/components/ui/select";
+import { ViewOnlyTag } from "@/components/ui/view-only-tag";
 
 export interface ListView {
   key: string;
@@ -92,7 +93,7 @@ export function ListItemsPanel({
         {canUpdate ? (
           <AddItemForm list={list} />
         ) : (
-          <p className="text-sm text-muted">Your role can view lists but not change them.</p>
+          <ViewOnlyTag meaning="Your role can view lists but not change them." />
         )}
 
         {total > 0 && (

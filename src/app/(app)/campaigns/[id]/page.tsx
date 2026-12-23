@@ -11,6 +11,7 @@ import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { buttonClass } from "@/components/ui/button";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import { StatusDot } from "@/components/ui/status-dot";
+import { ViewOnlyTag } from "@/components/ui/view-only-tag";
 import { MODULES, canSeeModule } from "@/config/modules";
 import { getCurrentUser } from "@/lib/authorization/server";
 import {
@@ -195,11 +196,13 @@ function Notices({ campaign }: { campaign: CampaignDetail }) {
         </section>
       )}
       {!campaign.can.edit && campaign.status !== "closed" && campaign.status !== "cancelled" && (
-        <p className="text-sm text-muted">
-          {campaign.status === "pending_approval"
-            ? "This campaign is waiting for approval. Your role can't change it while it waits."
-            : "Your role can view this campaign but not change it."}
-        </p>
+        <ViewOnlyTag
+          meaning={
+            campaign.status === "pending_approval"
+              ? "This campaign is waiting for approval. Your role can't change it while it waits."
+              : "Your role can view this campaign but not change it."
+          }
+        />
       )}
     </>
   );

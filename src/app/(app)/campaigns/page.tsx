@@ -37,7 +37,6 @@ export default function CampaignsPage({ searchParams }: PageProps<"/campaigns">)
     <>
       <PageHeader
         title={PAGE.label}
-        description={PAGE.description}
         actions={
           <Suspense fallback={null}>
             <NewCampaignButton />
