@@ -143,10 +143,24 @@ export function campaignFieldId(name: string): string {
 }
 
 /** Scroll to a campaign form field and put the cursor in it (the first box of a list). */
+/** The campaign page's tabs listen for this and switch to Details. */
+export const SHOW_DETAILS_EVENT = "campaign:show-details";
+
+/** Switches the campaign page to its Details tab, then runs `then` once it is shown. */
+export function showCampaignDetails(then: () => void): void {
+  window.dispatchEvent(new Event(SHOW_DETAILS_EVENT));
+  requestAnimationFrame(() => requestAnimationFrame(then));
+}
+
 export function focusCampaignField(name: string): void {
-  const el = document.getElementById(campaignFieldId(name));
-  if (!el) return;
-  const target = el.tagName === "FIELDSET" ? el.querySelector<HTMLElement>("input") : el;
-  el.scrollIntoView({ block: "center", behavior: "smooth" });
-  target?.focus({ preventScroll: true });
+  showCampaignDetails(() => {
+    const el = document.getElementById(campaignFieldId(name));
+    if (!el) return;
+    const target =
+      el.tagName === "FIELDSET"
+        ? el.querySelector<HTMLElement>("select, button, input:not([type=hidden])")
+        : el;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    target?.focus({ preventScroll: true });
+  });
 }

@@ -1,7 +1,8 @@
 "use client";
 
-// The campaign form (migration 23). One form for the whole campaign: details; channels,
-// industries and regions; budget; expected results. A Save bar appears once something is
+// The campaign form (migration 23). One form for the whole campaign, in boxes laid out like
+// the read-only view: details; budget and expected results; objective and audience beside
+// the channels, industries and regions (picked as tags, so long lists stay short). A Save bar appears once something is
 // changed. The save sends the version the page read, so someone else's newer change is
 // never overwritten. Only the fields this person may change are on the form: the budget is
 // left out for people who cannot set it, and the owner for people who cannot choose one.
@@ -25,6 +26,8 @@ import {
 import { saveCampaign, type CampaignActionState } from "@/app/(app)/campaigns/actions";
 import { FieldError, FormMessage, RequiredMark } from "@/components/forms/form-fields";
 import { buttonClass } from "@/components/ui/button";
+import { X } from "lucide-react";
+
 import { Select, controlClass } from "@/components/ui/select";
 import type { CampaignDetail, CampaignOptions, Choice, NamedItem } from "@/lib/campaigns/campaigns";
 import {
@@ -221,7 +224,7 @@ function CampaignForm({
       onChange={onChange}
       onBlur={onBlur}
       onSubmit={onSubmit}
-      className="space-y-8"
+      className="space-y-4"
     >
       <input type="hidden" name="version" value={campaign.updated_at} />
       <input type="hidden" name="lists" value="1" />
@@ -267,23 +270,39 @@ function CampaignForm({
         <span aria-hidden="true" className="font-semibold text-danger">
           *
         </span>{" "}
-        Required before you submit. You can save a draft at any time: only the campaign name is
-        needed for that.
+        Needed to submit. Only the name is needed to save a draft.
       </p>
 
-      <Section title="Details">
-        <Field {...field("name", "Campaign name")}>
-          {(p) => (
-            <input
-              {...p}
-              defaultValue={campaign.name}
-              maxLength={200}
-              required
-              className={controlClass}
-            />
+      <Card title="Details">
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className={owners.length > 0 ? "lg:col-span-2" : "lg:col-span-3"}>
+            <Field {...field("name", "Campaign name")}>
+              {(p) => (
+                <input
+                  {...p}
+                  defaultValue={campaign.name}
+                  maxLength={200}
+                  required
+                  className={controlClass}
+                />
+              )}
+            </Field>
+          </div>
+          {owners.length > 0 && (
+            <Field {...field("owner_id", "Owner")}>
+              {(p) => (
+                <ChoiceSelect
+                  {...p}
+                  choices={owners.map((o) => ({ ...o, code: null }))}
+                  current={campaign.owner}
+                  placeholder="Choose an owner"
+                  required
+                />
+              )}
+            </Field>
           )}
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field {...field("brand_id", "Brand")}>
             {(p) => (
               <ChoiceSelect
@@ -299,8 +318,8 @@ function CampaignForm({
               "campaign_type_id",
               "Campaign type",
               options.campaignTypes.length === 0 && !campaign.campaign_type
-                ? "Optional. No campaign types yet: they are added on Settings & Lists."
-                : "Optional.",
+                ? "None yet: added on Settings & Lists."
+                : undefined,
             )}
           >
             {(p) => (
@@ -312,21 +331,6 @@ function CampaignForm({
               />
             )}
           </Field>
-        </div>
-        {owners.length > 0 && (
-          <Field {...field("owner_id", "Owner")}>
-            {(p) => (
-              <ChoiceSelect
-                {...p}
-                choices={owners.map((o) => ({ ...o, code: null }))}
-                current={campaign.owner}
-                placeholder="Choose an owner"
-                required
-              />
-            )}
-          </Field>
-        )}
-        <div className="grid gap-4 sm:grid-cols-2">
           <Field {...field("start_date", "Start date")}>
             {(p) => (
               <input
@@ -348,51 +352,12 @@ function CampaignForm({
             )}
           </Field>
         </div>
-        <Field {...field("objective", "Objective", "What the campaign should achieve.")}>
-          {(p) => (
-            <CountedTextarea {...p} rows={3} maxLength={2000} defaultValue={campaign.objective} />
-          )}
-        </Field>
-        <Field
-          {...field(
-            "target_audience",
-            "Target audience",
-            "Who the campaign is for. Tick the industries and regions below as well.",
-          )}
-        >
-          {(p) => (
-            <CountedTextarea
-              {...p}
-              rows={2}
-              maxLength={1000}
-              defaultValue={campaign.target_audience}
-            />
-          )}
-        </Field>
-      </Section>
+      </Card>
 
-      <Section title="Channels, industries and regions">
-        <Checkboxes
-          {...field("channel_ids", "Channels", "Tick at least one.")}
-          choices={options.channels}
-          selected={campaign.channels}
-        />
-        <Checkboxes
-          {...field("industry_ids", "Industries", "Optional.")}
-          choices={options.industries}
-          selected={campaign.industries}
-        />
-        <Checkboxes
-          {...field("region_ids", "Regions", "Optional.")}
-          choices={options.regions}
-          selected={campaign.regions}
-        />
-      </Section>
-
-      {campaign.budget_visible && (
-        <Section title="Budget">
-          {needsBudget ? (
-            <div className="grid gap-4 sm:grid-cols-[1fr_14rem]">
+      <Card title={campaign.budget_visible ? "Budget and expected results" : "Expected results"}>
+        {campaign.budget_visible &&
+          (needsBudget ? (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
               <Field {...field("budget_amount", "Budget amount")}>
                 {(p) => (
                   <input
@@ -419,21 +384,18 @@ function CampaignForm({
             </div>
           ) : (
             <p className="text-sm text-ink">
+              <span className="text-[13px] text-muted">Budget </span>
               <span className="font-semibold tabular-nums">
                 {formatMoney(campaign.budget_amount, campaign.currency?.code)}
               </span>
-              <span className="block text-muted">
+              <span className="block text-[13px] text-muted">
                 {campaign.status === "approved"
                   ? "The budget can't change after the campaign is approved."
                   : "Your role can see this budget but not change it."}
               </span>
             </p>
-          )}
-        </Section>
-      )}
-
-      <Section title="Expected results">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          ))}
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {(
             [
               ["target_leads", "Leads", campaign.target_leads],
@@ -454,13 +416,10 @@ function CampaignForm({
               )}
             </Field>
           ))}
-        </div>
-        <div className="sm:max-w-sm">
           <Field
             {...field(
               "target_revenue",
-              "Revenue",
-              campaign.currency?.code ? `In ${campaign.currency.code}.` : undefined,
+              campaign.currency?.code ? `Revenue (${campaign.currency.code})` : "Revenue",
             )}
           >
             {(p) => (
@@ -475,7 +434,50 @@ function CampaignForm({
             )}
           </Field>
         </div>
-      </Section>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Card title="Objective and audience">
+          <Field {...field("objective", "Objective")}>
+            {(p) => (
+              <CountedTextarea {...p} rows={3} maxLength={2000} defaultValue={campaign.objective} />
+            )}
+          </Field>
+          <Field {...field("target_audience", "Target audience")}>
+            {(p) => (
+              <CountedTextarea
+                {...p}
+                rows={3}
+                maxLength={1000}
+                defaultValue={campaign.target_audience}
+              />
+            )}
+          </Field>
+        </Card>
+        <Card title="Channels, industries and regions">
+          <ChipPicker
+            {...field("channel_ids", "Channels")}
+            noun="channel"
+            choices={options.channels}
+            selected={campaign.channels}
+            onChanged={() => setDirty(true)}
+          />
+          <ChipPicker
+            {...field("industry_ids", "Industries")}
+            noun="industry"
+            choices={options.industries}
+            selected={campaign.industries}
+            onChanged={() => setDirty(true)}
+          />
+          <ChipPicker
+            {...field("region_ids", "Regions")}
+            noun="region"
+            choices={options.regions}
+            selected={campaign.regions}
+            onChanged={() => setDirty(true)}
+          />
+        </Card>
+      </div>
 
       {(dirty || serverError) && (
         <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-brand/40 bg-card/95 px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur lg:-mx-8 lg:px-8">
@@ -515,14 +517,12 @@ function CampaignForm({
 // ---------------------------------------------------------------------------------------
 const textareaClass = `${controlClass} h-auto py-2 leading-relaxed`;
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+/** A box with a small heading, like the read-only view's boxes. */
+function Card({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="space-y-4">
-      <h2
-        id={id}
-        className="border-b border-line pb-2 font-heading text-base font-semibold text-ink"
-      >
+    <section aria-labelledby={id} className="space-y-4 rounded-lg border border-line p-4 sm:p-5">
+      <h2 id={id} className="font-heading text-sm font-semibold text-ink">
         {title}
       </h2>
       {children}
@@ -656,28 +656,40 @@ function ChoiceSelect({
   );
 }
 
-/** Tick boxes for one list. A ticked item that has since been retired stays, marked. */
-function Checkboxes({
+/**
+ * Picks items from one list: the chosen ones show as tags with a remove button, and a
+ * dropdown adds more. Short, however long the list. A chosen item that has since been
+ * retired stays, marked; it can be removed but not added again.
+ */
+function ChipPicker({
   label,
   name,
+  noun,
   hint,
   error,
   mark,
   choices,
   selected,
+  onChanged,
 }: {
   label: string;
   name: string;
+  noun: string;
   hint?: string;
   error?: string;
   mark: Mark;
   choices: Choice[];
   selected: NamedItem[];
+  /** Removing a tag changes no form control the form can see, so it says so here. */
+  onChanged: () => void;
 }) {
   const id = campaignFieldId(name);
-  const ticked = new Set(selected.map((s) => s.id));
-  const retired = selected.filter((s) => !choices.some((c) => c.id === s.id));
-  const all = [...choices, ...retired.map((r) => ({ ...r, code: null, retired: true }))];
+  const [picked, setPicked] = useState(() => selected.map((s) => s.id));
+  const names = new Map<string, { name: string; retired: boolean }>([
+    ...selected.map((s) => [s.id, { name: s.name, retired: true }] as const),
+    ...choices.map((c) => [c.id, { name: c.name, retired: false }] as const),
+  ]);
+  const left = choices.filter((c) => !picked.includes(c.id));
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null]
     .filter(Boolean)
     .join(" ");
@@ -694,29 +706,58 @@ function Checkboxes({
           {hint}
         </p>
       )}
-      {all.length === 0 ? (
-        <p className="text-sm text-muted">No items yet. They are added on Settings &amp; Lists.</p>
+      {picked.map((itemId) => (
+        <input key={itemId} type="hidden" name={name} value={itemId} />
+      ))}
+      {picked.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {picked.map((itemId) => {
+            const item = names.get(itemId);
+            return (
+              <li
+                key={itemId}
+                className="inline-flex items-center gap-0.5 rounded-full bg-brand-soft py-0.5 pl-2.5 pr-1 text-[13px] text-ink"
+              >
+                {item?.name}
+                {item?.retired && <span className="text-muted"> (retired)</span>}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPicked((p) => p.filter((x) => x !== itemId));
+                    onChanged();
+                  }}
+                  className="ml-0.5 inline-flex size-6 items-center justify-center rounded-full text-muted hover:bg-brand/15 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
+                >
+                  <X aria-hidden="true" className="size-3.5" />
+                  <span className="sr-only">Remove {item?.name}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {choices.length === 0 && picked.length === 0 ? (
+        <p className="text-sm text-muted">None yet: added on Settings &amp; Lists.</p>
       ) : (
-        <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
-          {all.map((c) => (
-            <label
-              key={c.id}
-              className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-1 text-sm text-ink hover:bg-surface sm:min-h-8"
-            >
-              <input
-                type="checkbox"
-                name={name}
-                value={c.id}
-                defaultChecked={ticked.has(c.id)}
-                className="size-4 shrink-0 accent-brand"
-              />
-              <span>
+        left.length > 0 && (
+          <Select
+            aria-label={`Add a ${noun}`}
+            value=""
+            onChange={(e) => {
+              const value = e.target.value;
+              if (value) setPicked((p) => [...p, value]);
+            }}
+          >
+            <option value="">
+              {picked.length > 0 ? `Add another ${noun}…` : `Add a ${noun}…`}
+            </option>
+            {left.map((c) => (
+              <option key={c.id} value={c.id}>
                 {c.name}
-                {"retired" in c && <span className="text-muted"> (retired)</span>}
-              </span>
-            </label>
-          ))}
-        </div>
+              </option>
+            ))}
+          </Select>
+        )
       )}
       <FieldError id={`${id}-error`} error={error} />
     </fieldset>

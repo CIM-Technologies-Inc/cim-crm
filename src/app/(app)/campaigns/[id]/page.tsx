@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronRight, Layers, Tag, Wallet, type LucideIcon } from "lucide-react";
 
 import { CampaignActions } from "@/components/campaigns/campaign-actions";
 import { CampaignEditor } from "@/components/campaigns/campaign-editor";
 import { CampaignPageStateProvider } from "@/components/campaigns/campaign-page-state";
+import { CampaignTabs } from "@/components/campaigns/campaign-tabs";
 import { NoAccess } from "@/components/shell/no-access";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { buttonClass } from "@/components/ui/button";
 import { LocalDateTime } from "@/components/ui/local-date-time";
-import { StatusDot } from "@/components/ui/status-dot";
+import { ShowEarlier } from "@/components/campaigns/show-earlier";
+import { StatusPill } from "@/components/ui/status-dot";
 import { ViewOnlyTag } from "@/components/ui/view-only-tag";
 import { MODULES, canSeeModule } from "@/config/modules";
 import { getCurrentUser } from "@/lib/authorization/server";
@@ -107,13 +109,11 @@ async function CampaignContent({ params }: { params: Props["params"] }) {
         title={campaign.name}
         breadcrumb={BREADCRUMB}
         badge={
-          <span className="text-sm text-muted">
-            {campaign.code} ·{" "}
-            <span className="text-ink">
-              <StatusDot tone={STATUS_TONE[campaign.status]}>
-                {STATUS_LABEL[campaign.status]}
-              </StatusDot>
-            </span>
+          <span className="inline-flex items-center gap-2 text-sm text-muted">
+            {campaign.code}
+            <StatusPill tone={STATUS_TONE[campaign.status]}>
+              {STATUS_LABEL[campaign.status]}
+            </StatusPill>
           </span>
         }
         actions={
@@ -124,19 +124,20 @@ async function CampaignContent({ params }: { params: Props["params"] }) {
         }
       />
       <PageBody>
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="min-w-0 space-y-6">
-            <Notices campaign={campaign} />
-            {campaign.can.edit && options ? (
-              <CampaignEditor campaign={campaign} options={options} owners={owners} />
-            ) : (
-              <CampaignSummary campaign={campaign} />
-            )}
-          </div>
-          <aside className="space-y-6">
-            <Facts campaign={campaign} />
-            <Timeline campaign={campaign} historyHref={historyHref} />
-          </aside>
+        <div className="max-w-5xl space-y-5">
+          <Facts campaign={campaign} />
+          <Notices campaign={campaign} />
+          <CampaignTabs
+            timelineCount={campaign.history.length}
+            details={
+              campaign.can.edit && options ? (
+                <CampaignEditor campaign={campaign} options={options} owners={owners} />
+              ) : (
+                <CampaignSummary campaign={campaign} />
+              )
+            }
+            timeline={<Timeline campaign={campaign} historyHref={historyHref} />}
+          />
         </div>
       </PageBody>
     </CampaignPageStateProvider>
@@ -144,8 +145,38 @@ async function CampaignContent({ params }: { params: Props["params"] }) {
 }
 
 // ---------------------------------------------------------------------------------------
-// Notices: a rejection's reason, the review, a cancellation's reason, and why it is
-// read-only.
+// Who and when in one line under the title, with the View only tag at the end.
+// ---------------------------------------------------------------------------------------
+function Facts({ campaign }: { campaign: CampaignDetail }) {
+  const viewOnly =
+    !campaign.can.edit && campaign.status !== "closed" && campaign.status !== "cancelled";
+  return (
+    <div className="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted">
+      <p>
+        Owner: <span className="text-ink">{campaign.owner?.name ?? "a removed user"}</span>
+        <span aria-hidden="true"> · </span>
+        <span className="sr-only">. </span>
+        Created <LocalDateTime value={campaign.created_at} dateOnly />
+        {campaign.created_by && ` by ${campaign.created_by.name}`}
+        <span aria-hidden="true"> · </span>
+        <span className="sr-only">. </span>
+        Last changed <LocalDateTime value={campaign.updated_at} />
+      </p>
+      {viewOnly && (
+        <ViewOnlyTag
+          meaning={
+            campaign.status === "pending_approval"
+              ? "This campaign is waiting for approval. Your role can't change it while it waits."
+              : "Your role can view this campaign but not change it."
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+// Notices: a rejection's reason and a cancellation's reason.
 // ---------------------------------------------------------------------------------------
 function Notices({ campaign }: { campaign: CampaignDetail }) {
   const last = campaign.history[campaign.history.length - 1];
@@ -164,46 +195,6 @@ function Notices({ campaign }: { campaign: CampaignDetail }) {
           <strong>Cancelled.</strong> Reason: {campaign.cancel_reason ?? "none given"}
         </Notice>
       )}
-      {campaign.review && (
-        <section aria-labelledby="review-heading" className="space-y-3">
-          <h2
-            id="review-heading"
-            className="border-b border-line pb-2 font-heading text-base font-semibold text-ink"
-          >
-            Post-campaign review
-          </h2>
-          <dl className="divide-y divide-line-soft text-sm">
-            {campaign.budget_visible && (
-              <Row label="Actual spend">
-                {formatMoney(campaign.review.actual_spend, campaign.currency?.code)}
-                <span className="text-muted">
-                  {" "}
-                  of {formatMoney(campaign.budget_amount, campaign.currency?.code)}
-                </span>
-              </Row>
-            )}
-            <Row label="Actual leads">
-              {formatCount(campaign.review.actual_leads)}
-              <span className="text-muted"> of {formatCount(campaign.target_leads)} expected</span>
-            </Row>
-            <Row label="Results">
-              <Paragraphs text={campaign.review.results} />
-            </Row>
-            <Row label="Learnings">
-              <Paragraphs text={campaign.review.learnings} />
-            </Row>
-          </dl>
-        </section>
-      )}
-      {!campaign.can.edit && campaign.status !== "closed" && campaign.status !== "cancelled" && (
-        <ViewOnlyTag
-          meaning={
-            campaign.status === "pending_approval"
-              ? "This campaign is waiting for approval. Your role can't change it while it waits."
-              : "Your role can view this campaign but not change it."
-          }
-        />
-      )}
     </>
   );
 }
@@ -221,92 +212,191 @@ function Notice({ tone, children }: { tone?: "warn"; children: ReactNode }) {
 }
 
 // ---------------------------------------------------------------------------------------
-// Read-only view, for people who can't edit this campaign now.
+// Read-only view: key facts as tiles, the expected (and actual) results as one strip of
+// numbers, and the text beside the channels, industries and regions. Fits one screen.
 // ---------------------------------------------------------------------------------------
+function daysBetween(start: string, end: string | null): number | null {
+  if (!end) return null;
+  const ms = new Date(`${end}T00:00:00Z`).getTime() - new Date(`${start}T00:00:00Z`).getTime();
+  return Number.isFinite(ms) ? Math.round(ms / 86_400_000) + 1 : null;
+}
+
 function CampaignSummary({ campaign }: { campaign: CampaignDetail }) {
-  const names = (items: { name: string }[]) =>
-    items.length ? items.map((i) => i.name).join(", ") : <Muted>None</Muted>;
+  const currency = campaign.currency?.code;
+  const days = campaign.start_date ? daysBetween(campaign.start_date, campaign.end_date) : null;
+  const review = campaign.review;
+  const count = (value: number | null) => (value === null ? null : formatCount(value));
+
   return (
-    <div className="space-y-8">
-      <SummarySection title="Details">
-        <Row label="Brand">{campaign.brand?.name ?? <Muted>Not set</Muted>}</Row>
-        <Row label="Campaign type">{campaign.campaign_type?.name ?? <Muted>Not set</Muted>}</Row>
-        <Row label="Dates">
-          {campaign.start_date ? (
-            `${formatDate(campaign.start_date)} – ${formatDate(campaign.end_date)}`
-          ) : (
-            <Muted>Not set</Muted>
-          )}
-        </Row>
-        <Row label="Objective">
-          <Paragraphs text={campaign.objective} />
-        </Row>
-        <Row label="Target audience">
-          <Paragraphs text={campaign.target_audience} />
-        </Row>
-      </SummarySection>
-      <SummarySection title="Channels, industries and regions">
-        <Row label="Channels">{names(campaign.channels)}</Row>
-        <Row label="Industries">{names(campaign.industries)}</Row>
-        <Row label="Regions">{names(campaign.regions)}</Row>
-      </SummarySection>
-      {campaign.budget_visible && (
-        <SummarySection title="Budget">
-          <Row label="Budget">
-            <span className="tabular-nums">
-              {formatMoney(campaign.budget_amount, campaign.currency?.code)}
+    <div className="space-y-4">
+      {/* Key facts */}
+      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Tile icon={CalendarDays} label="Dates">
+          {campaign.start_date
+            ? `${formatDate(campaign.start_date)} – ${formatDate(campaign.end_date)}`
+            : null}
+          {days !== null && (
+            <span className="block text-[13px] font-normal text-muted">
+              {days} {days === 1 ? "day" : "days"}
             </span>
-          </Row>
-        </SummarySection>
-      )}
-      <SummarySection title="Expected results">
-        <Row label="Leads">{formatCount(campaign.target_leads)}</Row>
-        <Row label="MQLs">{formatCount(campaign.target_mqls)}</Row>
-        <Row label="SQLs">{formatCount(campaign.target_sqls)}</Row>
-        <Row label="Won deals">{formatCount(campaign.target_won_deals)}</Row>
-        <Row label="Revenue">
-          {campaign.target_revenue === null
-            ? "—"
-            : formatMoney(campaign.target_revenue, campaign.currency?.code)}
-        </Row>
-      </SummarySection>
+          )}
+        </Tile>
+        <Tile icon={Tag} label="Brand">
+          {campaign.brand?.name ?? null}
+        </Tile>
+        <Tile icon={Layers} label="Campaign type">
+          {campaign.campaign_type?.name ?? null}
+        </Tile>
+        {campaign.budget_visible && (
+          <Tile icon={Wallet} label={review ? "Spent" : "Budget"}>
+            {review
+              ? formatMoney(review.actual_spend, currency)
+              : campaign.budget_amount === null
+                ? null
+                : formatMoney(campaign.budget_amount, currency)}
+            {review && campaign.budget_amount !== null && (
+              <span className="block text-[13px] font-normal text-muted">
+                of {formatMoney(campaign.budget_amount, currency)} budget
+              </span>
+            )}
+          </Tile>
+        )}
+      </dl>
+
+      {/* Results */}
+      <section aria-labelledby="results-heading" className="rounded-lg border border-line p-4">
+        <h2 id="results-heading" className="mb-3 text-[13px] font-medium text-muted">
+          {review ? "Results" : "Expected results"}
+        </h2>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-5">
+          <Stat
+            label="Leads"
+            value={review ? formatCount(review.actual_leads) : count(campaign.target_leads)}
+          >
+            {review && campaign.target_leads !== null && `of ${formatCount(campaign.target_leads)}`}
+          </Stat>
+          <Stat label="MQLs" value={count(campaign.target_mqls)} />
+          <Stat label="SQLs" value={count(campaign.target_sqls)} />
+          <Stat label="Won deals" value={count(campaign.target_won_deals)} />
+          <Stat
+            label="Revenue"
+            value={
+              campaign.target_revenue === null
+                ? null
+                : formatMoney(campaign.target_revenue, currency)
+            }
+          />
+        </dl>
+        {review && (
+          <p className="mt-3 text-[13px] text-muted">
+            MQLs, SQLs, won deals and revenue are the expected figures.
+          </p>
+        )}
+      </section>
+
+      {/* Text and tags */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="space-y-4 rounded-lg border border-line p-4">
+          <TextBlock label="Objective" text={campaign.objective} />
+          <TextBlock label="Target audience" text={campaign.target_audience} />
+          {review && <TextBlock label="What happened" text={review.results} />}
+          {review && <TextBlock label="Learnings" text={review.learnings} />}
+        </div>
+        <div className="space-y-4 rounded-lg border border-line p-4">
+          <Chips label="Channels" items={campaign.channels} />
+          <Chips label="Industries" items={campaign.industries} />
+          <Chips label="Regions" items={campaign.regions} />
+        </div>
+      </div>
     </div>
   );
 }
 
-function SummarySection({ title, children }: { title: string; children: ReactNode }) {
+function Tile({
+  icon: Icon,
+  label,
+  children,
+}: {
+  icon: LucideIcon;
+  label: string;
+  children: ReactNode;
+}) {
+  const empty = children === null || (Array.isArray(children) && children.every((c) => !c));
   return (
-    <section className="space-y-2">
-      <h2 className="border-b border-line pb-2 font-heading text-base font-semibold text-ink">
-        {title}
-      </h2>
-      <dl className="divide-y divide-line-soft text-sm">{children}</dl>
-    </section>
+    <div className="flex items-start gap-3 rounded-lg border border-line p-4">
+      <span
+        aria-hidden="true"
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
+      >
+        <Icon className="size-[18px]" />
+      </span>
+      <div className="min-w-0">
+        <dt className="text-[13px] text-muted">{label}</dt>
+        <dd className="break-words font-semibold text-ink">
+          {empty ? <span className="font-normal text-muted">Not set</span> : children}
+        </dd>
+      </div>
+    </div>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  children,
+}: {
+  label: string;
+  value: string | null;
+  children?: ReactNode;
+}) {
+  return (
+    <div>
+      <dt className="text-[13px] text-muted">{label}</dt>
+      <dd className="font-heading text-xl font-semibold tabular-nums text-ink">
+        {value ?? <span className="text-base font-normal text-muted">—</span>}
+        {children && (
+          <span className="ml-1 font-sans text-[13px] font-normal text-muted">{children}</span>
+        )}
+      </dd>
+    </div>
+  );
+}
+
+function TextBlock({ label, text }: { label: string; text: string | null }) {
+  return (
+    <div className="space-y-1">
+      <h3 className="text-[13px] font-medium text-muted">{label}</h3>
+      {text ? (
+        <p className="whitespace-pre-line text-sm text-ink">{text}</p>
+      ) : (
+        <p className="text-sm text-muted">Not set</p>
+      )}
+    </div>
+  );
+}
+
+function Chips({ label, items }: { label: string; items: { name: string }[] }) {
+  return (
+    <div className="space-y-1.5">
+      <h3 className="text-[13px] font-medium text-muted">{label}</h3>
+      {items.length ? (
+        <ul className="flex flex-wrap gap-1.5">
+          {items.map((i) => (
+            <li key={i.name} className="rounded-full bg-surface px-2.5 py-0.5 text-[13px] text-ink">
+              {i.name}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted">None</p>
+      )}
+    </div>
   );
 }
 
 // ---------------------------------------------------------------------------------------
-// Side panel: who and when, and the status timeline.
+// The Timeline tab.
 // ---------------------------------------------------------------------------------------
-function Facts({ campaign }: { campaign: CampaignDetail }) {
-  return (
-    <section aria-label="About this campaign">
-      <dl className="divide-y divide-line-soft border-y border-line text-sm">
-        <Row label="Owner" narrow>
-          {campaign.owner?.name ?? <Muted>A removed user</Muted>}
-        </Row>
-        <Row label="Created" narrow>
-          <LocalDateTime value={campaign.created_at} dateOnly />
-          {campaign.created_by && <Muted> by {campaign.created_by.name}</Muted>}
-        </Row>
-        <Row label="Last changed" narrow>
-          <LocalDateTime value={campaign.updated_at} />
-        </Row>
-      </dl>
-    </section>
-  );
-}
-
 function stepLabel(from: CampaignStatus | null, to: CampaignStatus): string {
   if (from === null) return "Created as a draft";
   if (to === "pending_approval") return "Submitted for approval";
@@ -316,6 +406,9 @@ function stepLabel(from: CampaignStatus | null, to: CampaignStatus): string {
   return "Cancelled";
 }
 
+/** Newest entries shown at once; the rest open with "Show N earlier". */
+const TIMELINE_SHOWN = 5;
+
 function Timeline({
   campaign,
   historyHref,
@@ -323,27 +416,36 @@ function Timeline({
   campaign: CampaignDetail;
   historyHref: string | null;
 }) {
+  const entries = [...campaign.history].reverse();
+  const recent = entries.slice(0, TIMELINE_SHOWN);
+  const earlier = entries.slice(TIMELINE_SHOWN);
+  const item = (h: (typeof entries)[number], i: number) => (
+    <li key={`${h.at}-${i}`} className="relative text-sm">
+      <span
+        aria-hidden="true"
+        className={`absolute -left-[1.3rem] top-1.5 size-2 rounded-full ${i === 0 ? "bg-brand" : "bg-line-strong"}`}
+      />
+      <p className="font-medium text-ink">{stepLabel(h.from, h.to)}</p>
+      <p className="text-[13px] text-muted">
+        <LocalDateTime value={h.at} />
+        {h.by && ` · ${h.by}`}
+      </p>
+      {h.note && <p className="mt-1 whitespace-pre-line text-ink/80">{h.note}</p>}
+    </li>
+  );
   return (
-    <section aria-labelledby="timeline-heading" className="space-y-3">
-      <h2 id="timeline-heading" className="font-heading text-base font-semibold text-ink">
-        Status timeline
-      </h2>
-      <ol className="space-y-4 border-l border-line pl-4">
-        {[...campaign.history].reverse().map((h, i) => (
-          <li key={`${h.at}-${i}`} className="relative text-sm">
-            <span
-              aria-hidden="true"
-              className="absolute -left-[1.3rem] top-1.5 size-2 rounded-full bg-line-strong"
-            />
-            <p className="font-medium text-ink">{stepLabel(h.from, h.to)}</p>
-            <p className="text-[13px] text-muted">
-              <LocalDateTime value={h.at} />
-              {h.by && ` · ${h.by}`}
-            </p>
-            {h.note && <p className="mt-1 whitespace-pre-line text-ink/80">{h.note}</p>}
-          </li>
-        ))}
-      </ol>
+    <section aria-label="Status timeline" className="max-w-2xl space-y-4">
+      <ol className="space-y-4 border-l border-line pl-4">{recent.map(item)}</ol>
+      {earlier.length > 0 && (
+        <ShowEarlier count={earlier.length}>
+          <ol
+            start={TIMELINE_SHOWN + 1}
+            className="-mt-4 space-y-4 border-l border-line pb-1 pl-4 pt-4"
+          >
+            {earlier.map((h, i) => item(h, i + TIMELINE_SHOWN))}
+          </ol>
+        </ShowEarlier>
+      )}
       {historyHref && (
         <Link
           href={historyHref}
@@ -355,37 +457,6 @@ function Timeline({
       )}
     </section>
   );
-}
-
-// ---------------------------------------------------------------------------------------
-// Small pieces
-// ---------------------------------------------------------------------------------------
-function Row({
-  label,
-  narrow = false,
-  children,
-}: {
-  label: string;
-  narrow?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className={`grid gap-0.5 py-2.5 ${narrow ? "grid-cols-[6.5rem_1fr] gap-3" : "sm:grid-cols-[10rem_1fr] sm:gap-4"}`}
-    >
-      <dt className="text-muted">{label}</dt>
-      <dd className="min-w-0 break-words text-ink">{children}</dd>
-    </div>
-  );
-}
-
-function Muted({ children }: { children: ReactNode }) {
-  return <span className="text-muted">{children}</span>;
-}
-
-function Paragraphs({ text }: { text: string | null }) {
-  if (!text) return <Muted>Not set</Muted>;
-  return <span className="whitespace-pre-line">{text}</span>;
 }
 
 function CampaignLoading() {

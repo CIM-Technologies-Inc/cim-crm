@@ -140,13 +140,7 @@ export function CampaignTable({ rows }: { rows: CampaignListRow[] }) {
               href={`/campaigns/${c.id}`}
               className="block space-y-0.5 px-1 py-3 no-underline hover:bg-surface/60"
             >
-              <div className="flex items-baseline gap-2">
-                <p className="min-w-0 truncate font-semibold text-ink">{c.name}</p>
-                <p className="ml-auto shrink-0 text-xs text-muted">{c.code}</p>
-              </div>
-              <p className="truncate text-[13px] text-muted">
-                {[c.brand_name, c.owner_name].filter(Boolean).join(" · ") || "No brand yet"}
-              </p>
+              <p className="truncate font-semibold text-ink">{c.name}</p>
               <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-ink/80">
                 <StatusDot tone={STATUS_TONE[c.status]}>{STATUS_LABEL[c.status]}</StatusDot>
                 {c.start_date && (
@@ -165,12 +159,12 @@ export function CampaignTable({ rows }: { rows: CampaignListRow[] }) {
 
       {/* Tablets and wider */}
       <div className="hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[52rem] border-separate border-spacing-0 text-left text-sm">
+        <table className="w-full min-w-[42rem] border-separate lg:min-w-[52rem] border-spacing-0 text-left text-sm">
           <caption className="sr-only">Campaigns</caption>
           <thead className="text-xs text-muted">
             <tr>
               <Th className="w-[34%]">Campaign</Th>
-              <Th>Brand</Th>
+              <Th className="hidden lg:table-cell">Brand</Th>
               <Th>Owner</Th>
               <Th>Dates</Th>
               <Th>Status</Th>
@@ -192,7 +186,9 @@ export function CampaignTable({ rows }: { rows: CampaignListRow[] }) {
                     {c.type_name && ` · ${c.type_name}`}
                   </p>
                 </Td>
-                <Td>{c.brand_name ?? <span className="text-muted">—</span>}</Td>
+                <Td className="hidden lg:table-cell">
+                  {c.brand_name ?? <span className="text-muted">—</span>}
+                </Td>
                 <Td>{c.owner_name ?? <span className="text-muted">—</span>}</Td>
                 <Td className="whitespace-nowrap text-ink/80">
                   {c.start_date ? (

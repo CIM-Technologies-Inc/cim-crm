@@ -36,6 +36,7 @@ import {
   FIELD_LABEL,
   campaignFieldId,
   focusCampaignField,
+  showCampaignDetails,
   formatMoney,
   missingForSubmit,
 } from "@/lib/campaigns/format";
@@ -135,7 +136,9 @@ function SubmitForApproval({
           title="Save your changes first"
           confirmLabel="Go to Save changes"
           pendingLabel="…"
-          onConfirm={() => goTo(() => document.getElementById("campaign-save")?.focus())}
+          onConfirm={() =>
+            goTo(() => showCampaignDetails(() => document.getElementById("campaign-save")?.focus()))
+          }
           onClose={() => setOpen(false)}
         >
           <p>

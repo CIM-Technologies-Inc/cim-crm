@@ -125,8 +125,8 @@ function readForm(formData: FormData): { fields: Fields; fieldErrors: Record<str
       fieldErrors[key] = "Enter a whole number from 0 to 1,000,000,000.";
     } else fields[key] = value ? Number(value) : null;
   }
-  // Channels, industries and regions: present on the form as ticked boxes. The marker says
-  // the form had them, so ticking none clears the list.
+  // Channels, industries and regions: one hidden field per chosen tag. The marker says
+  // the form had them, so choosing none clears the list.
   if (formData.has("lists")) {
     for (const key of ["channel_ids", "industry_ids", "region_ids"]) {
       fields[key] = formData
