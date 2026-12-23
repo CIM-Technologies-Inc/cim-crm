@@ -217,16 +217,12 @@ function SettingCard({
         </span>
         <div className="min-w-0">
           <h3 className="font-heading text-base font-semibold text-ink">{s.name}</h3>
-          <p className="text-[13px] text-muted">
-            {changed ? (
-              <>
-                Changed <LocalDateTime value={s.updated_at} />
-                {s.updated_by_name && <> by {s.updated_by_name}</>}
-              </>
-            ) : (
-              "Not changed since setup"
-            )}
-          </p>
+          {changed && (
+            <p className="text-[13px] text-muted">
+              Changed <LocalDateTime value={s.updated_at} />
+              {s.updated_by_name && <> by {s.updated_by_name}</>}
+            </p>
+          )}
         </div>
       </div>
 

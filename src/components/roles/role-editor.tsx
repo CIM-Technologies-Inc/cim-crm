@@ -17,7 +17,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { History, Plus, TriangleAlert, X } from "lucide-react";
+import { ChevronDown, History, Plus, TriangleAlert, X } from "lucide-react";
 
 import {
   createRole,
@@ -166,8 +166,7 @@ export function RoleEditor({
               ) : (
                 plural(role.userCount, "user")
               )}{" "}
-              · {saved.size} of {allKeys.length} permissions
-              {role.isCustom && " · added on this screen"}
+              · {plural(saved.size, "permission")}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -239,14 +238,17 @@ export function RoleEditor({
         role="region"
         aria-label={`Permissions of ${role.name}`}
         tabIndex={0}
-        className="space-y-5 px-5 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand md:max-h-[max(20rem,calc(100dvh-24rem))] md:overflow-y-auto md:overscroll-contain"
+        className="space-y-2 px-5 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand md:max-h-[max(20rem,calc(100dvh-24rem))] md:overflow-y-auto md:overscroll-contain"
       >
         {groups.map((g) => (
-          <fieldset key={g.module} className="space-y-2">
-            <legend className="text-xs font-semibold uppercase tracking-wide text-muted">
-              {g.label}
-            </legend>
-            <ul className="divide-y divide-line-soft rounded-lg border border-line">
+          <PermissionGroupBox
+            key={g.module}
+            label={g.label}
+            on={g.permissions.filter((p) => draft.has(p.key)).length}
+            total={g.permissions.length}
+            changed={g.permissions.filter((p) => draft.has(p.key) !== saved.has(p.key)).length}
+          >
+            <ul className="divide-y divide-line-soft border-t border-line">
               {g.permissions.map((p) => {
                 const checked = draft.has(p.key);
                 const changed = checked !== saved.has(p.key);
@@ -280,7 +282,7 @@ export function RoleEditor({
                 );
               })}
             </ul>
-          </fieldset>
+          </PermissionGroupBox>
         ))}
       </div>
 
@@ -306,6 +308,46 @@ export function RoleEditor({
         )}
       </div>
     </section>
+  );
+}
+
+// One permission area, closed at first; its summary says how many are on and how many
+// unsaved changes it holds, so nothing changed is hidden without a sign.
+function PermissionGroupBox({
+  label,
+  on,
+  total,
+  changed,
+  children,
+}: {
+  label: string;
+  on: number;
+  total: number;
+  changed: number;
+  children: ReactNode;
+}) {
+  return (
+    <details className="group rounded-lg border border-line">
+      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-surface/70 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
+        <span className="flex-1 text-sm font-semibold text-ink">{label}</span>
+        {changed > 0 && (
+          <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-hover">
+            {plural(changed, "change")}
+          </span>
+        )}
+        <span className="text-[13px] tabular-nums text-muted">
+          {on} of {total} on
+        </span>
+        <ChevronDown
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180"
+        />
+      </summary>
+      <fieldset>
+        <legend className="sr-only">{label}</legend>
+        {children}
+      </fieldset>
+    </details>
   );
 }
 

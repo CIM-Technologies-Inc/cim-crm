@@ -29,6 +29,24 @@ function About({ row }: { row: AuditRow }) {
   );
 }
 
+// Long details show one line; the full text opens in place. Short ones show as they are.
+const LONG_DETAIL = 60;
+
+function Detail({ text }: { text: string }) {
+  if (text.length <= LONG_DETAIL) return <>{text}</>;
+  return (
+    <details className="group">
+      <summary className="cursor-pointer list-none rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
+        <span className="line-clamp-1 group-open:line-clamp-none">{text}</span>
+        <span className="text-[12px] font-medium text-brand group-open:hidden">Show all</span>
+        <span className="hidden text-[12px] font-medium text-brand group-open:inline">
+          Show less
+        </span>
+      </summary>
+    </details>
+  );
+}
+
 export function AuditTable({ rows }: { rows: AuditRow[] }) {
   return (
     <>
@@ -41,8 +59,12 @@ export function AuditTable({ rows }: { rows: AuditRow[] }) {
             </p>
             <p className="text-ink">
               <span className="font-medium">{r.summary}</span>
-              {r.detail && <span className="text-ink/80">: {r.detail}</span>}
             </p>
+            {r.detail && (
+              <div className="text-ink/80">
+                <Detail text={r.detail} />
+              </div>
+            )}
             <p className="text-[13px] text-muted">
               About <About row={r} /> · by {doneBy(r)}
             </p>
@@ -72,8 +94,8 @@ export function AuditTable({ rows }: { rows: AuditRow[] }) {
                 <td className="border-b border-line-soft px-3 py-2.5 font-medium text-ink">
                   {r.summary}
                 </td>
-                <td className="max-w-[18rem] break-words border-b border-line-soft px-3 py-2.5 text-ink/80">
-                  {r.detail ?? <span className="text-muted">—</span>}
+                <td className="max-w-[22rem] break-words border-b border-line-soft px-3 py-2.5 text-ink/80">
+                  {r.detail ? <Detail text={r.detail} /> : <span className="text-muted">—</span>}
                 </td>
                 <td className="border-b border-line-soft px-3 py-2.5">
                   <About row={r} />

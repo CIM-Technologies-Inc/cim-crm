@@ -75,14 +75,13 @@ async function Content({
   }
 
   const { roles, groups } = overview;
-  const permissionCount = groups.reduce((n, g) => n + g.permissions.length, 0);
 
   return (
     <div className="space-y-6">
       <ViewTabs current={view} roleParam={roleParam} />
       {view === "compare" ? (
         <div className="space-y-8">
-          <RolesList roles={roles} permissionCount={permissionCount} canViewUsers={canViewUsers} />
+          <RolesList roles={roles} canViewUsers={canViewUsers} />
           <PermissionMatrix roles={roles} groups={groups} />
         </div>
       ) : (
@@ -242,15 +241,7 @@ function RoleLinks({
   );
 }
 
-function RolesList({
-  roles,
-  permissionCount,
-  canViewUsers,
-}: {
-  roles: RoleSummary[];
-  permissionCount: number;
-  canViewUsers: boolean;
-}) {
+function RolesList({ roles, canViewUsers }: { roles: RoleSummary[]; canViewUsers: boolean }) {
   return (
     <section aria-labelledby="roles-heading" className="max-w-4xl space-y-3">
       <h2 id="roles-heading" className="font-heading text-base font-semibold text-ink">
@@ -272,7 +263,6 @@ function RolesList({
                 {r.description ?? "No description yet."}
               </p>
               <p className="whitespace-nowrap text-[13px] text-muted sm:text-right">
-                {r.permissionKeys.size} of {permissionCount} permissions ·{" "}
                 {canViewUsers && r.userCount > 0 ? (
                   <Link
                     href={`/admin/users?role=${r.id}`}
@@ -282,7 +272,9 @@ function RolesList({
                   </Link>
                 ) : (
                   users
-                )}
+                )}{" "}
+                · {r.permissionKeys.size}{" "}
+                {r.permissionKeys.size === 1 ? "permission" : "permissions"}
               </p>
             </li>
           );

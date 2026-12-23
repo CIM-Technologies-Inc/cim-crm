@@ -134,11 +134,6 @@ async function UserContent({
               <h2 id="status-heading" className="font-heading text-base font-semibold text-ink">
                 Account status
               </h2>
-              <p className="text-sm text-muted">
-                {deactivated
-                  ? "This user is deactivated and cannot sign in. Reactivating lets them sign in again with their current password."
-                  : "Deactivating signs this user out and stops them from signing in. Nothing is deleted."}
-              </p>
               <StatusControl
                 userId={user.id}
                 userName={user.display_name}
