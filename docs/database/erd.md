@@ -2,11 +2,16 @@
 
 | | |
 |---|---|
-| Scope | Base system (kickoff §5.1): users, roles, permissions, change history. **Plus Settings & Lists**, built ahead of kickoff §4.2 by the product owner's decision on 2026-12-17 (OD-45) |
+| Scope | Base system (kickoff §5.1): users, roles, permissions, change history. **Plus Settings & Lists**, built ahead of kickoff §4.2 by the product owner's decision on 2026-12-17 (OD-45), **and Campaigns** (M2, migrations 23, 24 and 26; D21–D23) |
 | Status | **v4 (2026-12-18).** v3 was approved by the team on 2026-12-14 (kickoff §13 review gate). **Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`, run on every push). v4 records what was built after approval: the Settings & Lists tables (D17, D18) and the ending of old sessions after an Administrator reset (D19). The v4 additions need the team's review |
 | Sources | Kickoff (2026-12-14) §4, §5, §6, §7; Proposal §13.1, §10.2 (background) |
 | Whole system | [erd-draft-full-system.md](erd-draft-full-system.md): all future modules as a draft. This file is the final base-system part |
 | Related | [data-dictionary.md](data-dictionary.md), [permission-matrix.md](permission-matrix.md), [migration-plan.md](migration-plan.md), [../decisions/open-decisions.md](../decisions/open-decisions.md) |
+
+### Changes after v4 (2026-12-22 and 2026-12-23)
+
+- Migration 23 adds **Campaigns**: `campaigns`, `campaign_list_items` and `campaign_status_changes` (D21–D23), the eight `campaigns.*` permissions, the Campaign approval threshold setting and the PHP and USD currencies. Migration 24 adds the form choices function. Migration 26 loads the 12 campaign types. These additions need the team's review.
+- Migration 25 speeds up Change History: a new `audit_logs (occurred_at desc, id desc)` index and a cap of 1,000 counted matches. No table changes.
 
 ### Change after v4 (2026-12-21)
 
@@ -45,6 +50,12 @@ erDiagram
     SETTING_VERSIONS |o--o{ SETTING_VERSIONS : "restored from"
     LISTS ||--o{ LIST_ITEMS : "contains"
     PROFILES |o--o{ LIST_ITEMS : "created, retired by"
+    PROFILES ||--o{ CAMPAIGNS : "owns (one owner)"
+    LIST_ITEMS |o--o{ CAMPAIGNS : "brand, campaign type, currency"
+    CAMPAIGNS ||--o{ CAMPAIGN_LIST_ITEMS : "channels, industries, regions"
+    LIST_ITEMS ||--o{ CAMPAIGN_LIST_ITEMS : "is chosen in"
+    CAMPAIGNS ||--o{ CAMPAIGN_STATUS_CHANGES : "timeline"
+    PROFILES |o--o{ CAMPAIGN_STATUS_CHANGES : "changed by"
 
     AUTH_USERS {
         uuid id PK "Supabase-owned"
@@ -171,6 +182,48 @@ erDiagram
         timestamptz updated_at
         uuid updated_by FK
     }
+
+    CAMPAIGNS {
+        uuid id PK
+        text code UK "CMP-YYYY-NNN"
+        text name
+        uuid brand_id FK "Brands list"
+        uuid campaign_type_id FK "Campaign types list"
+        text objective
+        text target_audience
+        date start_date
+        date end_date
+        uuid owner_id FK
+        numeric budget_amount "one amount (OD-33)"
+        uuid currency_id FK "Currencies list"
+        integer target_leads "and MQLs, SQLs, won deals"
+        numeric target_revenue
+        text status "draft | pending_approval | approved | closed | cancelled"
+        timestamptz decided_at "and submitted, closed, cancelled"
+        numeric actual_spend "post-campaign review"
+        integer actual_leads
+        text review_results
+        text review_learnings
+        timestamptz created_at
+        uuid created_by FK
+        timestamptz updated_at "version for saves"
+    }
+
+    CAMPAIGN_LIST_ITEMS {
+        uuid campaign_id PK,FK
+        text list_key PK "channels | industries | regions"
+        uuid item_id PK,FK
+    }
+
+    CAMPAIGN_STATUS_CHANGES {
+        uuid id PK
+        uuid campaign_id FK
+        text from_status
+        text to_status
+        text note "reason or approval note"
+        uuid changed_by FK
+        timestamptz changed_at
+    }
 ```
 
 The diagram leaves the other `*_by` audit columns unlinked so it stays readable. All of them reference `profiles.id`. See the data dictionary.
@@ -199,10 +252,13 @@ The diagram leaves the other `*_by` audit columns unlinked so it stays readable.
 | D18 | **One table holds the items of every editable list.** `lists` names each list (Brands, Channels, Industries, Reasons, Campaign types, Currencies, and Regions from migration 22); `list_items` holds the items, tagged with `list_key`. Names, and codes when given, are unique within a list ignoring case, **retired items included**. Items are **retired and restored, never deleted**. A unique key on `(list_key, id)` lets a later table use a two-column foreign key, so the database refuses an item from the wrong list. The lists started **empty**; migration 22 loads the values from the Marketing requirements. | Tracker M1-8. Replaces the draft's one table per list (whole-system ERD §2.1): one screen and one set of functions serve every list, and a new list is one row of data. Fields only one list needs (brand groups, currency rates) are added when their module needs them. |
 | D19 | **A session that started before the user's current temporary password is ended.** `my_account_state()` reports it (`session_superseded`) and the proxy ends it with "An administrator reset your password"; the access token hook refuses to refresh it. A session that Supabase Auth has already deleted is reported as `session_ended` and also ended. A first sign-in is never affected, because the temporary password is always set before that session starts. | Kickoff §7.4 (sign the user out after a reset). Supabase Auth cannot sign out a user by id from the server; migrations 15 and 18. |
 | D20 | **Roles and their permissions are edited on screen, through functions only** (`roles.update`). Clients still cannot write the tables. Rules: (1) **nobody changes their own current role** (its permissions, or retiring it), so an editor can neither lock themselves out nor give themselves more; (2) after every change **someone active can still assign roles and edit roles** (D5 extended to `roles.update`); (3) a role **with users cannot be retired**; (4) a permission change names the role's `updated_at` it was based on and is **refused if someone else changed the role first**; (5) roles are **never deleted**. Every change is a `role.*` entry in `audit_logs` holding the full permission set before and after, so an earlier set can be put back from the history. Changes apply on the users' next request, because permissions are checked live and are not stored in the sign-in token. | OD-2 (decided 2026-12-21, migration 21). The history needs no new table: `audit_logs` is already append-only (D11). Rule (1) means the Administrator role itself changes only through another role that holds `roles.update`, or by migration. |
+| D21 | **A campaign's budget and expected results are columns on `campaigns`**: one budget amount with a currency, and a fixed set of five expected figures (leads, MQLs, SQLs, won deals, revenue). One owner, **no team**. The objective is written per campaign. | Interim answers to OD-33, OD-34 and OD-35, built this way for the team's review; the Marketing document does not use teams. If budget lines, target rows or plan links are needed later, they become new tables (the draft's `campaign_budgets`, `campaign_targets`, `plan_objectives`) without changing what exists. |
+| D22 | **A campaign's channels, industries and regions are rows of one link table, `campaign_list_items`**, using the two-column foreign key to `list_items` (D18), so the database refuses an item from the wrong list. Brand, type and currency use the same two-column key on `campaigns`. | One table and one save path for all three tag lists, like D18 for the lists themselves. A retired item stays on campaigns that use it. |
+| D23 | **Campaigns are read and written only through functions**; the tables have RLS on, no policies and no grants. The functions check who may see or change each campaign (all, or only their own), hide budgets from people who may not see them, write every status change to `campaign_status_changes` and every change to `audit_logs` in the same transaction, and never write budget amounts to the change history. Campaigns are never deleted: they end as closed or cancelled. | Budgets must be hidden per person (OD-48 notes, decision C), which column-level RLS cannot do cleanly. The approval rules (Director approves; approved on submission for someone who can approve, or below the approval threshold; budget locked after approval) are enforced in the database, not only on screen. |
 
 ## 3. What is deliberately not here
 
-- No workflows, approvals, notifications, teams, territories, campaigns, leads or Vtiger tables (kickoff §4.2, §5.1). They appear only in the draft, [erd-draft-full-system.md](erd-draft-full-system.md), and are designed in detail when each module is built. Brands, channels, industries, reasons, campaign types and currencies are **list items** (D18), not separate tables.
+- No workflows, notifications, teams, territories, leads or Vtiger tables (kickoff §4.2, §5.1). Campaigns are built (D21–D23), with their approval step inside the campaign functions rather than a general workflow engine, and **no teams** (the Marketing document does not use them). They appear only in the draft, [erd-draft-full-system.md](erd-draft-full-system.md), and are designed in detail when each module is built. Brands, channels, industries, reasons, campaign types and currencies are **list items** (D18), not separate tables.
 - No team, brand or territory fields on `profiles` (OD-4).
 - No `last_sign_in_at` copy. It is read from `auth.users` by a narrow server-side function, if it is shown at all.
 - No other settings yet. Only the two values that already existed are settings (D17); later modules add their own.

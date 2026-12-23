@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **v1 approved by the team on 2026-12-14** (kickoff §13 review gate); built as `src/config/modules.ts`. **v2 (2026-12-18):** Settings & Lists is now available and needs `settings.view` (OD-45), which settles R1 / OD-41. OD-42 and OD-43 remain open with interim choices |
+| Status | **v1 approved by the team on 2026-12-14** (kickoff §13 review gate); built as `src/config/modules.ts`. **v2 (2026-12-18):** Settings & Lists is now available and needs `settings.view` (OD-45), which settles R1 / OD-41. OD-42 and OD-43 remain open with interim choices. **v3 (2026-12-23):** Campaigns is available (migration 23); its entry opens with either of two permissions, so `permission` may now be a list; the sidebar shows the modules still to come in one collapsible "Coming soon" group |
 | Sources | Kickoff (2026-12-14) §4.3, §8.2–§8.5, §9 "Shell and placeholders" |
 | Module list | Taken as written in kickoff §8.2. The team accepted it for now on 2026-12-14 (kickoff §12 item 13) |
 | Rule | **This one file is the only place modules are listed.** Navigation, routes and placeholder pages are generated from it. Adding, renaming, regrouping, hiding or removing a module means editing this file and nothing else |
@@ -17,7 +17,7 @@
 | `path` | string, unique, starts with `/` | Route |
 | `icon` | string | Icon name from the icon set (proposed: [Lucide](https://lucide.dev/icons), R3) |
 | `status` | `available` \| `coming_soon` | `available` = a built page. `coming_soon` = the generic placeholder page |
-| `permission` | permission key or `null` | Permission needed to see the entry. `null` = every signed-in, active user who has changed their password |
+| `permission` | permission key, list of keys, or `null` | Permission needed to see the entry; with a list, **any one** of them is enough. `null` = every signed-in, active user who has changed their password |
 | `description` | string, one sentence | Shown on the placeholder page |
 
 ## 2. Groups (in navigation order)
@@ -34,7 +34,7 @@
 |---|---|---|---|---|---|---|---|---|
 | 1 | `home` | Home | — | `/home` | `house` | available (placeholder dashboard, §8.4) | `null` | Your marketing dashboard will appear here. |
 | 2 | `marketing_planning` | Marketing Planning | Plan & Execute | `/planning` | `calendar-range` | coming_soon | `null` | Plan marketing activities and set targets for each period. |
-| 3 | `campaigns` | Campaigns | Plan & Execute | `/campaigns` | `megaphone` | coming_soon | `null` | Create and track marketing campaigns. |
+| 3 | `campaigns` | Campaigns | Plan & Execute | `/campaigns` | `megaphone` | **available** (migration 23, 2026-12-22) | `campaigns.view` or `campaigns.view_own` | Plan campaigns, get them approved, and record how they did. |
 | 4 | `channels_tracking` | Channels & Tracking | Plan & Execute | `/channels` | `link` | coming_soon | `null` | Track results from each marketing channel and campaign link. |
 | 5 | `online_forms` | Online Forms (Form Studio) | Plan & Execute | `/forms` | `clipboard-list` | coming_soon | `null` | Build online forms that collect inquiries. |
 | 6 | `inquiries` | Inquiries | Plan & Execute | `/inquiries` | `inbox` | coming_soon | `null` | Receive and respond to customer inquiries. |
@@ -98,9 +98,9 @@ export const MODULES = [
     group: "Plan & Execute",
     path: "/campaigns",
     icon: "megaphone",
-    status: "coming_soon",
-    permission: null,
-    description: "Create and track marketing campaigns.",
+    status: "available",
+    permission: ["campaigns.view", "campaigns.view_own"],
+    description: "Plan campaigns, get them approved, and record how they did.",
   },
   // … the other 16 entries from §3, in the same order
 ] as const satisfies readonly ModuleEntry[];
@@ -110,7 +110,7 @@ export const MODULES = [
 
 | Concern | Behaviour |
 |---|---|
-| **Navigation** | Built from `MODULES`: grouped in `MODULE_GROUPS` order, with entries in file order. An entry is shown when `permission` is `null` or the user holds it (from `my_permissions()`). A group with no visible entries is hidden. Placeholder entries show a "Coming soon" text badge (not colour alone, kickoff §8.3). The navigation collapses on small screens |
+| **Navigation** | Built from `MODULES`: grouped in `MODULE_GROUPS` order, with entries in file order. An entry is shown when `permission` is `null` or the user holds it, or one of them when it is a list (from `my_permissions()`). A group with no visible entries is hidden. Available modules stay in their groups; the placeholder entries are gathered in one collapsible **"Coming soon (N)"** group, worded rather than shown by colour (kickoff §8.3), which opens by itself when one of its pages is the current page. The navigation collapses on small screens |
 | **Placeholder routes** | One catch-all route, `(app)/[...slug]`, looks up the requested path in the registry. A `coming_soon` entry renders the placeholder page: label, description and "Coming soon" badge, and nothing else. An unknown path returns "Page not found". Built pages (`/home`, `/admin/users`, …) are real routes and take precedence |
 | **Access** | Every page, placeholder or built, needs a signed-in, active user who has changed their password (proxy, kickoff §8.3). Built admin pages also check `can()` on the server. **Hiding a navigation item is not authorization** (kickoff §6.1). Placeholder pages read no data and call no server actions |
 | **Hiding a module** | Remove its entry, or move it out of the list. No `hidden` field is added (kickoff §8.2 defines the fields) |

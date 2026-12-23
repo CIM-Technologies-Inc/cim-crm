@@ -131,6 +131,8 @@ erDiagram
 
 ### 2.3 Campaigns
 
+**Built in part (2026-12-22, migrations 23, 24 and 26).** The base-system ERD now holds `campaigns`, `campaign_list_items` and `campaign_status_changes` ([erd.md](erd.md) D21–D23; [data-dictionary.md](data-dictionary.md) §13). Built differently from this draft: one owner, one budget amount, five fixed expected figures, channels as chosen list items, no plan link and no typed values (Q3–Q5 answered for now, OD-33 to OD-35 interim). Expenses, channel results and tracking links below are still the draft.
+
 ```mermaid
 erDiagram
     marketing_plans |o--o{ campaigns : "part of"

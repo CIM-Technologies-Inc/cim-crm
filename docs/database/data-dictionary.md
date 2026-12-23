@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Scope | §1–§9: the base-system tables in the `public` schema (full detail), plus the parts of `auth.users` and `auth.sessions` CIM CRM relies on. §10: **DRAFT** future entities, purpose and key fields only. §11: Settings & Lists (built) |
-| Status | **v4 (2026-12-18). Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`). v4 adds §11 Settings & Lists (migration 19, built ahead of kickoff §4.2 by the product owner's decision, OD-45), the functions from migrations 14–19 (§8), the new change-history events (§7.1) and `auth.sessions` (§1). The v4 additions need the team's review |
+| Scope | §1–§9: the base-system tables in the `public` schema (full detail), plus the parts of `auth.users` and `auth.sessions` CIM CRM relies on. §10: **DRAFT** future entities, purpose and key fields only. §11: Settings & Lists (built). §12: Role editing (built). §13: Campaigns (built). §14: Change History speed safeguards (built) |
+| Status | **v4 (2026-12-18). Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`). v4 adds §11 Settings & Lists (migration 19, built ahead of kickoff §4.2 by the product owner's decision, OD-45), the functions from migrations 14–19 (§8), the new change-history events (§7.1) and `auth.sessions` (§1). The v4 additions need the team's review. **v5 (2026-12-23)** adds §13 Campaigns (migrations 23, 24 and 26), the campaign change-history events (§7.1) and §14 the Change History speed safeguards (migration 25); they need the team's review |
 | Database | Supabase PostgreSQL |
 | Conventions | snake_case table and column names (kickoff §5.1); UUID primary keys from `gen_random_uuid()`; all timestamps `timestamptz` in UTC, shown in Asia/Manila (company-standards §4); `created_at` / `updated_at` maintained by a shared `set_updated_at()` trigger |
 
@@ -154,6 +154,12 @@ Immutability: ERD D11. **Never stored:** passwords (temporary or own), tokens, r
 | `role.created` / `role.updated` | user | A role was added, or renamed or described (migration 21). `resource_type = 'role'` | `create_role` / `update_role` | name (and description) from/to; on add, the copied permissions and `copied_from` |
 | `role.permissions_changed` / `role.permissions_restored` | user | A role's permissions were set on screen, or put back from its history | `set_role_permissions` / `restore_role_permissions` | the full permission keys from/to; the detail lists what was added and removed |
 | `role.retired` / `role.restored` | user | A role was retired or brought back | `retire_role` / `restore_role` | the role's name |
+| `campaign.created` | user | A campaign was created as a draft (migration 23). `resource_type = 'campaign'` | `create_campaign` | code and name |
+| `campaign.updated` | user | Campaign fields were changed and saved | `update_campaign` | which fields changed (for example "brand, campaign type"). **Budget amounts are never written to the change history**, only that the budget changed |
+| `campaign.submitted` | user | A draft was sent for approval | `submit_campaign` | status from/to |
+| `campaign.approved` / `campaign.rejected` | user | The Director approved a waiting campaign, or rejected it back to draft with a reason. Also `campaign.approved` when a campaign is **approved on submission** (decision B, or a budget below the approval threshold), with that reason as the note | `decide_campaign` / `submit_campaign` | status from/to and the note or reason |
+| `campaign.closed` | user | An approved campaign was closed with its post-campaign review | `close_campaign` | status from/to. Actual spend is not written |
+| `campaign.cancelled` | user | A campaign was cancelled with a reason | `cancel_campaign` | status from/to and the reason |
 
 Password events written by the trigger cannot be skipped. A user who changes their password directly through the Auth API, outside our pages, is still recorded and still has the flag cleared. Failed sign-ins are not copied into `audit_logs`; Supabase Auth keeps its own logs (OD-14).
 
@@ -185,7 +191,7 @@ Password events written by the trigger cannot be skipped. A user who changes the
 | `list_users(p_search, p_role_id, p_status, p_sort, p_desc, p_limit, p_offset)` | definer, stable, `authenticated` only (migration 14) | Kickoff §7.4 Users list. Requires `users.view` (checked inside). Search name/email (plain "contains"; `%` and `_` matched literally; max 100 characters), filter by role and status, sort by `name`, `email`, `last_sign_in` or `created`, page size 1-100. Returns the profile fields shown in the list, the current role, `total_count`, and **only `last_sign_in_at` from `auth.users`**. Writes nothing |
 | `get_user_detail(p_user_id)` | definer, stable, `authenticated` only (migration 15) | User page. Requires `users.view`. One user's profile, current role, who created or deactivated them, and **only `last_sign_in_at` from `auth.users`** |
 | `list_user_history(p_user_id, p_kind, p_limit, p_offset)` | definer, stable, `authenticated` only (migrations 15–17) | Recent activity on the user page. Requires `audit_logs.view`. `p_kind`: `all`, `changes` (`user.*`) or `sign_ins` (`auth.*`); page size 1–100. Returns the stored summary and a readable detail, never `metadata` or `request_id` |
-| `list_audit_logs(p_from, p_to, p_tz, p_event, p_about, p_actor, p_limit, p_offset)` | definer, stable, `authenticated` only (migrations 17, 19) | Change History screen. Requires `audit_logs.view`. Date range as calendar days in the reader's time zone (checked against `pg_timezone_names`); event: a group (`changes`, `sign_ins`, `settings`, `lists`, `roles`) or one action; "about" matches a user's name or email, a setting's name, a list item's name or a role's name (migration 21); "done by" matches the actor; plain "contains" search, max 100 characters; page size 1–100. `about_id` is set for users only (the screen links it to the user page) |
+| `list_audit_logs(p_from, p_to, p_tz, p_event, p_about, p_actor, p_limit, p_offset)` | definer, stable, `authenticated` only (migrations 17, 19, 21, 23, 25) | Change History screen. Requires `audit_logs.view`. Date range as calendar days in the reader's time zone (checked against `pg_timezone_names`); event: a group (`changes`, `sign_ins`, `settings`, `lists`, `roles`, `campaigns`) or one action; "about" matches a user's name or email, a setting's name, a list item's name, a role's name (migration 21) or a campaign's code or name (migration 23); counts and pages through at most 1,000 matches (§14); "done by" matches the actor; plain "contains" search, max 100 characters; page size 1–100. `about_id` is set for users only (the screen links it to the user page) |
 | `private.audit_detail(p_action, p_changes)` | invoker, stable, not granted to clients (migrations 17, 19, 21) | The short readable detail shown next to a change, for example "Marketing Staff → Marketing Manager", "8 → 10", "Acme → Acme Corp" or "Added: View users; Removed: View the change history" |
 | `private.session_predates_temp_password(p_user, p_session)` | invoker, stable, not granted to clients (migration 15) | Used by the access token hook: true when the session started before the user's current temporary password (ERD D19) |
 | `private.session_state(p_user, p_session, p_issued_at)` | invoker, stable, not granted to clients (migration 18) | `ok`, `superseded` (the session, or the token if Supabase already deleted the session, is older than the current temporary password) or `ended` (the session no longer exists). Used by `my_account_state()` |
@@ -244,6 +250,8 @@ Still draft, added when their module needs them:
 | `plan_targets` | Numeric targets per period, person, brand or segment (Q2) | plan, objective, metric, target value, person, brand, segment |
 
 ### 10.3 Campaigns
+
+**Built in part (migrations 23, 24 and 26): see §13.** What was built differs from this draft: one owner per campaign (no `campaign_owners`); the budget is one amount and currency on the campaign (no `campaign_budgets`, OD-33 interim); the expected results are five fixed columns on the campaign (no `campaign_targets`, OD-34 interim); channels are one of the campaign's chosen list items (no `campaign_channels`); no plan link (Planning is not built, OD-35 interim); no typed values. Expenses, expense categories, channel results and tracking links are not built yet; the rows below stay as the draft for them.
 
 | Entity | Purpose | Key fields |
 |---|---|---|
@@ -450,3 +458,113 @@ Roles & Permissions became editable on 2026-12-21 (OD-2, ERD D20). No new tables
 | `list_role_history(p_role_id, p_limit, p_offset)` | definer, stable, `authenticated` | Requires `roles.view`. One role's `role.*` entries, newest first, with readable detail, who did it and whether it can be restored; page size 1–100 |
 | `private.assert_role_admins_remain()` | not granted to clients | Run after every permission change and retire/restore: refuses (`23514`) if no active user would keep `roles.assign` (`assert_admin_remains`, ERD D5) or `roles.update` |
 | `private.assert_not_own_role(…)`, `private.apply_role_permissions(…)`, `private.check_role(…)`, `private.new_role_key(…)`, `private.role_permission_keys(…)`, `private.set_role_status(…)`, `private.permission_labels(…)` | not granted to clients | Shared steps of the functions above |
+
+---
+
+## 13. Campaigns (built, migrations 23, 24 and 26)
+
+The first slice of M2 (tracker M2-1 to M2-3), built on 2026-12-22 from the Marketing requirements of 2026-12-21 and the product owner's decisions (OD-48; OD-33, OD-34 and OD-35 interim). **Clients have no direct access to the three tables:** RLS is on with no policies and no grants, and every read and write goes through the functions in §13.5, which check the caller's permissions and leave out budgets they may not see. Campaigns are never deleted: they end as closed or cancelled.
+
+### 13.1 `campaigns`
+
+| Column | Type | Rules | Meaning |
+|---|---|---|---|
+| `id` | uuid | **PK** | |
+| `code` | text | **NN**, **UK**, `CMP-YYYY-NNN` | Given on creation: the year in Asia/Manila and the next number that year (CMP-2026-001). Never changes |
+| `name` | text | **NN**, trimmed, 1–200 | The only field needed to save a draft |
+| `brand_id` | uuid | FK `list_items` (Brands) | With `brand_list = 'brands'`: the two-column foreign key refuses an item from another list (ERD D18) |
+| `campaign_type_id` | uuid | FK `list_items` (Campaign types) | Same pattern, `type_list = 'campaign_types'` |
+| `objective` | text | up to 2,000 | Written per campaign (OD-35 interim) |
+| `target_audience` | text | up to 1,000 | Who the campaign is for, in words. Industries and regions are chosen as tags (§13.2) |
+| `start_date`, `end_date` | date | end ≥ start | |
+| `owner_id` | uuid | **NN**, FK `profiles` | One owner (no team, following the Marketing document). Must be an active user whose role can create campaigns |
+| `budget_amount` | numeric(14,2) | ≥ 0 | **One amount** (OD-33 interim). Hidden by the read functions from callers without budget access; never written to the change history; cannot change once the campaign is approved |
+| `currency_id` | uuid | FK `list_items` (Currencies) | `currency_list = 'currencies'`. Migration 23 adds Philippine Peso (PHP) and US Dollar (USD) |
+| `target_leads`, `target_mqls`, `target_sqls`, `target_won_deals` | integer | ≥ 0 | Expected results: a **fixed set** (OD-34 interim) |
+| `target_revenue` | numeric(14,2) | ≥ 0 | Expected revenue, in the campaign's currency |
+| `status` | text | **NN**, default `draft` | `draft`, `pending_approval`, `approved`, `closed`, `cancelled` (§13.4) |
+| `submitted_at`, `submitted_by` | timestamptz, uuid | FK `profiles` | Last submission |
+| `decided_at`, `decided_by`, `decision_note` | timestamptz, uuid, text | note up to 1,000 | Last approval or rejection. On approval on submission, the note says why |
+| `closed_at`, `closed_by` | timestamptz, uuid | set exactly when `status = 'closed'` | |
+| `actual_spend` | numeric(14,2) | ≥ 0 | From the post-campaign review, when the person closing can see the budget |
+| `actual_leads` | integer | ≥ 0 | From the post-campaign review |
+| `review_results`, `review_learnings` | text | up to 4,000 each | The post-campaign review ("What happened", "Learnings") |
+| `cancelled_at`, `cancelled_by`, `cancel_reason` | timestamptz, uuid, text | set exactly when `status = 'cancelled'`; reason up to 1,000 | |
+| `created_at`, `created_by`, `updated_at`, `updated_by` | | `created_by` **NN** | `updated_at` is also the version used to refuse a save over someone else's newer change |
+
+Indexes: `status`, `owner_id`, `created_by`, `created_at desc`.
+
+### 13.2 `campaign_list_items`
+
+A campaign's **channels, target industries and target regions**: one row per chosen item.
+
+| Column | Type | Rules | Meaning |
+|---|---|---|---|
+| `campaign_id` | uuid | **PK** part, FK `campaigns` | |
+| `list_key` | text | **PK** part; `channels`, `industries` or `regions` | |
+| `item_id` | uuid | **PK** part; FK (`list_key`, `item_id`) → `list_items` | The two-column key refuses an item from the wrong list |
+| `created_at` | timestamptz | | |
+
+A retired list item stays on the campaigns that already use it (shown as "retired"); it cannot be newly chosen.
+
+### 13.3 `campaign_status_changes`
+
+The status timeline shown on the campaign's Timeline tab.
+
+| Column | Type | Rules | Meaning |
+|---|---|---|---|
+| `id` | uuid | **PK** | |
+| `campaign_id` | uuid | **NN**, FK `campaigns` | |
+| `from_status` | text | | Empty for the first row (created as a draft) |
+| `to_status` | text | **NN** | |
+| `note` | text | up to 1,000 | The rejection or cancellation reason, the approval note, or why it was approved on submission |
+| `changed_by`, `changed_at` | uuid, timestamptz | | |
+
+### 13.4 Statuses and rules
+
+| From | To | Who | Rule |
+|---|---|---|---|
+| (new) | `draft` | `campaigns.create` | Only the name is needed. People with `campaigns.update` may choose the owner; others own what they create |
+| `draft` | `pending_approval` | whoever can edit the draft | **Submit** checks every required field: brand, objective, target audience, at least one channel, both dates, the five expected results, and the budget and currency when the submitter can set the budget |
+| `draft` | `approved` | submitter with `campaigns.approve`, or a budget below the threshold | **Approved on submission** (decision B; Campaign approval threshold setting, default 0 = every campaign needs approval, OD-48). Recorded as submitted, then approved, with the reason as the note |
+| `pending_approval` | `approved` / `draft` | `campaigns.approve` (Marketing Director) | Approving needs a budget and currency; rejecting needs a reason and sends the campaign back to draft. The Marketing Manager has no `campaigns.approve` |
+| `approved` | `closed` | `campaigns.close`, or the creator | Needs the post-campaign review: actual leads, results, learnings, and the actual spend when the person can see the budget |
+| `draft`, `pending_approval`, `approved` | `cancelled` | `campaigns.close`, or the creator | Needs a reason |
+
+**Editing.** A draft: its owner or creator (with `campaigns.create`), or anyone with `campaigns.update`. Waiting for approval or approved: only `campaigns.update`. Closed and cancelled campaigns cannot be changed. The budget cannot change after approval.
+
+**Seeing.** `campaigns.view`: every campaign. `campaigns.view_own`: only campaigns the person owns or created. **Budgets:** `campaigns.view_budgets` sees every budget it can see; `campaigns.manage_own_budget` sees and sets the budget of its own campaigns. Hidden and missing campaigns look the same ("not found").
+
+### 13.5 Functions
+
+All `security definer`, `search_path = ''`, `EXECUTE` granted to `authenticated` only. Every change writes its `campaign.*` change-history entry (§7.1) in the same transaction.
+
+| Function | Purpose |
+|---|---|
+| `create_campaign(p_fields, p_request_id)` | Requires `campaigns.create`. Gives the code, saves the draft, writes `campaign.created` and the first timeline row; returns the id |
+| `update_campaign(p_campaign_id, p_fields, p_version, p_request_id)` | Saves the fields sent (unknown fields are refused); refused when `p_version` is not the campaign's current `updated_at` (changed by someone else). Leaves the budget alone when the caller cannot set it. Writes `campaign.updated` with the names of the fields that changed |
+| `submit_campaign(p_campaign_id, p_request_id)` | §13.4; returns `pending_approval` or `approved` |
+| `decide_campaign(p_campaign_id, p_approve, p_note, p_request_id)` | Requires `campaigns.approve`; approve or reject (§13.4) |
+| `close_campaign(p_campaign_id, p_review, p_request_id)` / `cancel_campaign(p_campaign_id, p_reason, p_request_id)` | §13.4 |
+| `list_campaigns(p_search, p_status, p_brand_id, p_owner_id, p_waiting_for_me, p_limit, p_offset)` | The Campaigns list: only the campaigns the caller may see; search by code or name; filters; "waiting for my approval"; page size 1–100. Returns `budget_visible` and leaves `budget_amount` empty where the caller may not see it |
+| `get_campaign(p_campaign_id)` | One campaign with the names of its brand, type, currency, owner and tags, its timeline, and what the caller may do with it (edit, submit, approve, close, set the budget) |
+| `list_campaign_owners()` | Requires `campaigns.update`: the people who can own a campaign |
+| `list_campaign_options()` (migration 24) | The active items of the six lists a campaign form uses (brands, campaign types, currencies, channels, industries, regions), for anyone who can see or create campaigns. The lists themselves stay readable only with `settings.view` |
+| `private.campaign_visible`, `campaign_budget_visible`, `campaign_can_set_budget`, `campaign_can_edit`, `campaign_can_end`, `can_own_campaigns`, `campaign_for_change`, `record_campaign_status` and the field parsers | Not granted to clients. The rules in §13.4 |
+
+### 13.6 Reference data
+
+- **Permissions:** the eight `campaigns.*` permissions and their starting grants: [permission-matrix.md](permission-matrix.md).
+- **Setting:** Campaign approval threshold (`campaigns.approval_threshold`, integer, default 0, 0 to 1,000,000,000; OD-48).
+- **Lists:** currencies PHP and USD (migration 23); the 12 campaign types (migration 26, §11 note).
+
+---
+
+## 14. Change History speed safeguards (built, migration 25)
+
+No new tables. So that Change History stays fast as `audit_logs` grows (2026-12-23):
+
+- **Index:** `audit_logs_occurred_at_id_idx (occurred_at desc, id desc)` replaces `audit_logs_occurred_at_idx`, matching the screen's newest-first order.
+- **Cap:** `list_audit_logs` counts and pages through at most **1,000** matches. When more match, `total_count` is 1,001 and the screen shows "1,000+" with a note to narrow the search. Names and readable details are worked out only for the rows on the page.
+- **Default range:** the screen shows the **last 30 days** unless the person picks dates or "Show all dates" (this is the screen's default, not a database rule).
+- Same function signature and grants as before.

@@ -9,6 +9,7 @@
 | v3 change (2026-12-18) | `settings.view`, `settings.update` and `lists.update` added with Settings & Lists (migration 19, OD-45), Administrator only. **Needs the team's review** |
 | v4 change (2026-12-21) | **The Marketing team's roles** (migration 20, OD-5, open-decisions note C): Marketing Director, Marketing Specialist, Marketing Associate and Marketing Intern added; Marketing Staff retired. **Management** gets the four view permissions (product owner's decision 2026-12-21). Every other role still gets none. Permissions become editable on screen later (OD-2) |
 | v5 change (2026-12-21) | **`roles.update`** added (migration 21, OD-2), Administrator only: add, rename, retire and restore roles and change their permissions on screen. Nobody can change their own role, and every change keeps someone active who can assign and edit roles (ERD D20) |
+| v6 change (2026-12-22) | **The eight `campaigns.*` permissions** (migration 23, M2 Campaigns), with starting grants from the Marketing requirements (open-decisions note C, OD-48, decision C). Sales roles get none. **The Administrator gets none either:** campaigns are Marketing's work, and the Administrator can grant them on Roles & Permissions if needed. **Needs the team's review** |
 
 ## 1. Permissions and what each one allows
 
@@ -25,6 +26,14 @@
 | `settings.view` | See the settings, their history, and the editable lists. Also shows the Settings & Lists menu item (OD-41) | Administration › Settings & Lists |
 | `settings.update` | Change a setting within its allowed range, and restore an earlier value | Settings & Lists › Settings |
 | `lists.update` | Add, rename, retire and restore list items | Settings & Lists › Lists |
+| `campaigns.view` | See every campaign (opens the Campaigns menu) | Campaigns |
+| `campaigns.view_own` | See only the campaigns they own or created (also opens the Campaigns menu) | Campaigns |
+| `campaigns.create` | Create campaigns, edit their own drafts, submit them, and close or cancel campaigns they created | Campaigns › New campaign; campaign page |
+| `campaigns.update` | Edit any campaign that is not closed or cancelled, and choose its owner | Campaign page |
+| `campaigns.view_budgets` | See the budget of every campaign they can see | Campaigns list and campaign page |
+| `campaigns.manage_own_budget` | See and set the budget of campaigns they own or created | Campaign page |
+| `campaigns.approve` | Approve or reject campaigns waiting for approval; their own submissions are approved on submission | Campaigns › Waiting for my approval; campaign page |
+| `campaigns.close` | Close or cancel any campaign | Campaign page |
 
 **Baseline for every active user, with no permission needed:** sign in and out, set own password (forced first change), reset own password by email, read own profile, own role and own permission list.
 **While `must_change_password` is true:** only the "Set your password" page, reading their own profile, and sign-out. Everything else is refused by the database (ERD D9).
@@ -48,15 +57,24 @@ Roles in screen order. Marketing Staff was retired by migration 20 (it grants no
 | `settings.view` | ✅ | ✅ | ❌ ❓ | ❌ ❓ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `settings.update` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `lists.update` | ✅ | ❌ | ❌ ❓ | ❌ ❓ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `campaigns.view` | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `campaigns.view_own` | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ |
+| `campaigns.create` | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
+| `campaigns.update` | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `campaigns.view_budgets` | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `campaigns.manage_own_budget` | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| `campaigns.approve` | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `campaigns.close` | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
 - **Administrator: confirmed** by kickoff §2.2 ("Seed full permissions for the Administrator only") and Proposal §13.1.
 - **Management: view only** in the admin area (users, roles, change history, settings), by the product owner's decision of 2026-12-21. The Marketing document gives Management "everything"; with today's permissions that would make Management a full Administrator, so each module adds Management's access when it is built.
-- **Every other role gets nothing for now.** The roles exist, are active and can be assigned. Their access in note C of [open-decisions.md](../decisions/open-decisions.md) is added with each module (campaigns, leads, analytics), and can be changed on screen (OD-2, migration 21).
+- **Campaigns (migration 23):** the Director has every campaign permission; the Manager has all but `campaigns.approve` (the Manager can never approve, OD-48); Specialists and Associates see all campaigns, create, and set budgets on their own; Interns see only their own campaigns and create (no budgets); Management sees all campaigns and budgets but does not change or approve them (decision C). Sales roles get none (Sales work in Vtiger, OD-47).
+- **Other roles and modules:** the remaining access in note C of [open-decisions.md](../decisions/open-decisions.md) is added with each module (leads, analytics), and everything can be changed on screen (OD-2, migration 21).
 - **Settings & Lists:** the Marketing document says Specialists, Associates and Interns cannot access settings. Whether the Director or Manager maintains the lists is still open (OD-45), hence the ❓; until then lists stay Administrator only. Changing system settings (`settings.update`) stays with the Administrator.
 
 ### Where the application checks permissions
 
-- **Pages:** each admin page calls `can(<key>)` on the server (`src/lib/authorization/server.ts`). Without the permission it shows "You don't have access to this page" (`NoAccess`), whatever the URL. Users: `users.view`; Roles & Permissions: `roles.view`; Change History: `audit_logs.view`; Settings & Lists: `settings.view`.
+- **Pages:** each admin page calls `can(<key>)` on the server (`src/lib/authorization/server.ts`). Without the permission it shows "You don't have access to this page" (`NoAccess`), whatever the URL. Users: `users.view`; Roles & Permissions: `roles.view`; Change History: `audit_logs.view`; Settings & Lists: `settings.view`; Campaigns: `campaigns.view` or `campaigns.view_own` (and `campaigns.create` for New campaign).
 - **Actions:** Server Functions call `requirePermission(<key>)` before doing anything.
 - **Menu:** items without the permission are hidden. This is convenience only, not a control.
 - **Database:** RLS and the RPCs check the same keys again (section 3), so a missed check in the app still cannot expose data.
@@ -79,4 +97,9 @@ Roles in screen order. Marketing Staff was retired by migration 20 (it grants no
 | A retired role cannot be newly assigned and grants nothing | **Proposed** | `has_permission` ignores inactive roles; RPCs reject them |
 | A setting can only be set within its allowed range | **Proposed ranges** (OD-45) | `update_setting` / `restore_setting_version` check the range; no client write access to `settings` |
 | List items are retired, never deleted, and names are unique within a list | **Proposed** (OD-45) | No delete function; unique indexes; no client write access to `list_items` |
+| Only the Marketing Director approves campaigns; the Marketing Manager cannot | Marketing requirements; OD-48 | `decide_campaign` requires `campaigns.approve`, which the Manager does not have. A campaign submitted by someone who can approve is approved on submission (decision B) |
+| A campaign needs approval when its budget is at or above the approval threshold (default 0: every campaign) | OD-48 | `submit_campaign` reads the Campaign approval threshold setting |
+| A campaign's budget cannot change after approval, and budgets are hidden from people who may not see them | Marketing requirements; decision C | `update_campaign` refuses a budget change once approved; the read functions leave the budget out; budget amounts are never written to the change history |
+| Closed and cancelled campaigns cannot be changed; campaigns are never deleted | Marketing requirements | The campaign functions refuse changes; there is no delete function and no client access to the tables (ERD D23) |
+| Only the creator, or someone with `campaigns.close`, can close or cancel a campaign | Marketing requirements ("only the creator of the campaign, director and manager can close it") | `close_campaign` / `cancel_campaign` |
 | When delegated, an actor can only assign roles whose permissions they hold themselves | **Not in M1A** (OD-19) | Not needed while only the Administrator holds `users.create` / `roles.assign` |
