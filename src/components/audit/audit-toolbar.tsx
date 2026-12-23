@@ -89,6 +89,7 @@ export function AuditToolbar({ query }: { query: AuditQuery }) {
         />
       </Field>
       <TimeZoneField fallback={query.tz} />
+      {query.allDates && <input type="hidden" name="dates" value="all" />}
       <div className="col-span-2 flex items-center gap-2 md:col-span-1">
         <button type="submit" className={buttonClass.primary}>
           Search

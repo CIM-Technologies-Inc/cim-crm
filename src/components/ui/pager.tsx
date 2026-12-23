@@ -10,6 +10,7 @@ export function Pager({
   page,
   pageSize,
   total,
+  capped = false,
   hrefFor,
 }: {
   /** Names the navigation for screen readers, e.g. "Users pages". */
@@ -19,6 +20,8 @@ export function Pager({
   page: number;
   pageSize: number;
   total: number;
+  /** More match than can be shown: the total reads "1,000+". */
+  capped?: boolean;
   hrefFor: (page: number) => string;
 }) {
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
@@ -29,8 +32,8 @@ export function Pager({
   return (
     <nav aria-label={label} className="flex flex-wrap items-center justify-between gap-3 pt-1">
       <p className="text-[13px] text-muted">
-        Showing {fmt.format(from)}–{fmt.format(to)} of {fmt.format(total)}{" "}
-        {total === 1 ? noun[0] : noun[1]}
+        Showing {fmt.format(from)}–{fmt.format(to)} of {fmt.format(total)}
+        {capped ? "+" : ""} {total === 1 && !capped ? noun[0] : noun[1]}
       </p>
       {lastPage > 1 && (
         <div className="flex items-center gap-2">

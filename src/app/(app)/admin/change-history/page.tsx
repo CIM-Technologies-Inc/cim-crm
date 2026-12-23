@@ -10,7 +10,10 @@ import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { Pager } from "@/components/ui/pager";
 import { MODULES } from "@/config/modules";
 import {
+  AUDIT_CAP,
+  AUDIT_DEFAULT_DAYS,
   AUDIT_PAGE_SIZE,
+  auditDatesHref,
   auditHref,
   fetchAuditLogs,
   hasFilters,
@@ -49,6 +52,7 @@ async function Content({
   return (
     <div className="space-y-4">
       <AuditToolbar query={query} />
+      <DateRangeNote query={query} />
       {/* A new key per search shows the loading state while the next results load. */}
       <Suspense key={auditHref(query)} fallback={<ResultsLoading />}>
         <Results query={query} />
@@ -77,21 +81,24 @@ async function Results({ query }: { query: AuditQuery }) {
 
   if (result.rows.length === 0) {
     const filtered = hasFilters(query);
+    const [message, href, action] =
+      query.page > 1
+        ? ["This page is empty.", auditHref(query, { page: 1 }), "Go to the first page"]
+        : filtered
+          ? ["Nothing matches this search.", "/admin/change-history", "Clear the search"]
+          : query.defaultRange
+            ? [
+                `Nothing was recorded in the last ${AUDIT_DEFAULT_DAYS} days.`,
+                auditDatesHref(query, true),
+                "Show all dates",
+              ]
+            : ["Nothing has been recorded yet.", null, null];
     return (
       <div className="space-y-2 border-y border-line py-10 text-center">
-        <p className="font-medium text-ink">
-          {filtered
-            ? "Nothing matches this search."
-            : query.page > 1
-              ? "This page is empty."
-              : "Nothing has been recorded yet."}
-        </p>
-        {(filtered || query.page > 1) && (
-          <Link
-            href={filtered ? "/admin/change-history" : auditHref(query, { page: 1 })}
-            className="text-sm font-medium text-brand underline underline-offset-2 hover:text-brand-hover"
-          >
-            {filtered ? "Clear the search" : "Go to the first page"}
+        <p className="font-medium text-ink">{message}</p>
+        {href && (
+          <Link href={href} className={LINK}>
+            {action}
           </Link>
         )}
       </div>
@@ -107,9 +114,31 @@ async function Results({ query }: { query: AuditQuery }) {
         page={query.page}
         pageSize={AUDIT_PAGE_SIZE}
         total={result.total}
+        capped={result.capped}
         hrefFor={(page) => auditHref(query, { page })}
       />
+      {result.capped && (
+        <p className="text-[13px] text-muted">
+          More than {AUDIT_CAP.toLocaleString("en")} entries match. Narrow the dates or filters to
+          see older ones.
+        </p>
+      )}
     </div>
+  );
+}
+
+const LINK = "text-sm font-medium text-brand underline underline-offset-2 hover:text-brand-hover";
+
+/** Says which dates are shown, with a link to switch between the last 30 days and all dates. */
+function DateRangeNote({ query }: { query: AuditQuery }) {
+  if (!query.defaultRange && !query.allDates) return null;
+  return (
+    <p className="text-[13px] text-muted">
+      {query.defaultRange ? `Showing the last ${AUDIT_DEFAULT_DAYS} days. ` : "Showing all dates. "}
+      <Link href={auditDatesHref(query, query.defaultRange)} className={LINK}>
+        {query.defaultRange ? "Show all dates" : `Show the last ${AUDIT_DEFAULT_DAYS} days`}
+      </Link>
+    </p>
   );
 }
 
