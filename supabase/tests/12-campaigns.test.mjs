@@ -476,8 +476,10 @@ test("Campaigns", async (tt) => {
   await ok(
     "An Intern gets the active items of the six campaign lists only",
     Array.isArray(r) &&
-      r.map((x) => x.list_key).join(",") === "brands,channels,currencies,industries,regions" &&
-      r.find((x) => x.list_key === "channels").n === 20,
+      r.map((x) => x.list_key).join(",") ===
+        "brands,campaign_types,channels,currencies,industries,regions" &&
+      r.find((x) => x.list_key === "channels").n === 20 &&
+      r.find((x) => x.list_key === "campaign_types").n === 12,
     r,
   );
   r = await as(
