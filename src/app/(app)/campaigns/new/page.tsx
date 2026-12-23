@@ -18,11 +18,7 @@ const BREADCRUMB = [{ label: "Campaigns", href: "/campaigns" }];
 export default function NewCampaignPage() {
   return (
     <>
-      <PageHeader
-        title="New campaign"
-        description="Start a draft. You can fill in the details over time."
-        breadcrumb={BREADCRUMB}
-      />
+      <PageHeader title="New campaign" breadcrumb={BREADCRUMB} />
       <PageBody>
         <Suspense fallback={<ContentLoading rows={3} />}>
           <NewCampaignContent />

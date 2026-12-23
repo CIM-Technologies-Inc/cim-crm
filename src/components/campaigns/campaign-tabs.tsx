@@ -4,6 +4,7 @@
 // page short: the timeline is one click away instead of under a long page.
 import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
 
+import { TAB_LIST, tabClass } from "@/components/ui/tabs";
 import { SHOW_DETAILS_EVENT } from "@/lib/campaigns/format";
 
 type Tab = "details" | "timeline";
@@ -40,12 +41,7 @@ export function CampaignTabs({
 
   return (
     <div className="space-y-5">
-      <div
-        role="tablist"
-        aria-label="Campaign"
-        onKeyDown={onKeyDown}
-        className="flex gap-6 border-b border-line"
-      >
+      <div role="tablist" aria-label="Campaign" onKeyDown={onKeyDown} className={TAB_LIST}>
         {tabs.map(([key, label]) => {
           const active = tab === key;
           return (
@@ -58,11 +54,7 @@ export function CampaignTabs({
               aria-controls={`${id}-${key}-panel`}
               tabIndex={active ? 0 : -1}
               onClick={() => setTab(key)}
-              className={`-mb-px border-b-2 pb-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                active
-                  ? "border-brand text-ink"
-                  : "border-transparent text-muted hover:border-line-strong hover:text-ink"
-              }`}
+              className={tabClass(active)}
             >
               {label}
             </button>

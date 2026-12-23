@@ -16,11 +16,7 @@ export const metadata: Metadata = { title: "New user" };
 export default function NewUserPage() {
   return (
     <>
-      <PageHeader
-        title="New user"
-        description="Create an account and give it a role. The user sets their own password at first sign-in."
-        breadcrumb={[{ label: "Users", href: "/admin/users" }]}
-      />
+      <PageHeader title="New user" breadcrumb={[{ label: "Users", href: "/admin/users" }]} />
       <PageBody>
         <Suspense fallback={<ContentLoading rows={4} label="Loading form…" />}>
           <Content />

@@ -22,7 +22,9 @@ import { NoAccess } from "@/components/shell/no-access";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ListItemsPanel } from "@/components/settings/list-controls";
 import { SettingEditor, SettingHistoryPanel } from "@/components/settings/setting-controls";
+import { ChangeHistoryLink } from "@/components/ui/change-history-link";
 import { LocalDateTime } from "@/components/ui/local-date-time";
+import { TabLinks } from "@/components/ui/tabs";
 import { ViewOnlyTag } from "@/components/ui/view-only-tag";
 import { MODULES } from "@/config/modules";
 import { can } from "@/lib/authorization/server";
@@ -98,27 +100,14 @@ async function Content({
 
 function Tabs({ current }: { current: Tab }) {
   return (
-    <nav aria-label="Settings & Lists sections">
-      <ul className="inline-flex gap-1 rounded-xl border border-line bg-card p-1 shadow-sm">
-        {TABS.map((t) => {
-          const active = t.key === current;
-          return (
-            <li key={t.key}>
-              <Link
-                href={t.key === "settings" ? "/admin/settings" : `/admin/settings?tab=${t.key}`}
-                scroll={false}
-                aria-current={active ? "page" : undefined}
-                className={`inline-flex h-9 items-center rounded-lg px-4 text-sm font-semibold no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                  active ? "bg-brand text-white" : "text-muted hover:bg-surface hover:text-ink"
-                }`}
-              >
-                {t.label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <TabLinks
+      label="Settings & Lists sections"
+      tabs={TABS.map((t) => ({
+        label: t.label,
+        href: t.key === "settings" ? "/admin/settings" : `/admin/settings?tab=${t.key}`,
+        active: t.key === current,
+      }))}
+    />
   );
 }
 
@@ -195,11 +184,7 @@ function SettingCard({
         s.historyTotal > s.history.length || canViewHistory ? (
           <p className="text-muted">
             {s.historyTotal > s.history.length && <>Showing the latest {SETTING_HISTORY_LIMIT}. </>}
-            {canViewHistory && (
-              <Link href={allHref} className="text-brand underline-offset-2 hover:underline">
-                See all changes in Change History
-              </Link>
-            )}
+            {canViewHistory && <ChangeHistoryLink href={allHref} />}
           </p>
         ) : undefined
       }

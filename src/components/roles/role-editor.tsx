@@ -34,11 +34,12 @@ import {
   RequiredMark,
   SubmitButton,
 } from "@/components/forms/form-fields";
+import { ChangeHistoryLink } from "@/components/ui/change-history-link";
 import { buttonClass } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import { controlClass } from "@/components/ui/select";
-import { StatusDot } from "@/components/ui/status-dot";
+import { StatusPill } from "@/components/ui/status-dot";
 import { ViewOnlyTag } from "@/components/ui/view-only-tag";
 import { EVENT_GROUPS } from "@/lib/audit/events";
 
@@ -130,6 +131,15 @@ export function RoleEditor({
   const changes = added.length + removed.length;
 
   const editable = canUpdate && role.isActive && !isOwnRole;
+
+  // Ask before leaving the page with unsaved ticks, as the campaign form does.
+  const unsaved = editable && changes > 0;
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
   const toggle = (key: string, on: boolean) =>
     setDraft((d) => {
       const next = new Set(d);
@@ -151,7 +161,7 @@ export function RoleEditor({
               <h2 id={titleId} className="font-heading text-lg font-semibold text-ink">
                 {role.name}
               </h2>
-              {!role.isActive && <StatusDot tone="off">Retired</StatusDot>}
+              {!role.isActive && <StatusPill tone="off">Retired</StatusPill>}
               {isOwnRole && (
                 <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-hover">
                   Your role
@@ -182,16 +192,7 @@ export function RoleEditor({
                 entries={history}
                 total={historyTotal}
                 canRestore={editable}
-                footer={
-                  historyHref && (
-                    <Link
-                      href={historyHref}
-                      className="text-brand underline-offset-2 hover:underline"
-                    >
-                      See all role changes in Change History
-                    </Link>
-                  )
-                }
+                footer={historyHref && <ChangeHistoryLink href={historyHref} />}
               />
             )}
           </div>
@@ -301,11 +302,7 @@ export function RoleEditor({
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-3 text-[13px] text-muted">
         <p>Roles are never deleted. A retired role can be restored.</p>
-        {historyHref && (
-          <Link href={historyHref} className="text-brand underline-offset-2 hover:underline">
-            See role changes in Change History
-          </Link>
-        )}
+        {historyHref && <ChangeHistoryLink href={historyHref} />}
       </div>
     </section>
   );
@@ -497,7 +494,7 @@ function RoleFields({
       </div>
       <div className="space-y-1.5">
         <label htmlFor={`${id}-description`} className="block text-sm font-medium text-ink">
-          Description <span className="font-normal text-muted">(optional)</span>
+          Description
         </label>
         <textarea
           id={`${id}-description`}

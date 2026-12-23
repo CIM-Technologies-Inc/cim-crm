@@ -19,7 +19,7 @@ export function ShowEarlier({ count, children }: { count: number; children: Reac
         onClick={() => setOpen((o) => !o)}
         className="inline-flex items-center gap-1 text-[13px] font-medium text-brand underline-offset-2 hover:underline"
       >
-        {open ? "Show fewer" : `Show ${count} earlier`}
+        {open ? "Show less" : `Show ${count} earlier`}
         <ChevronDown
           aria-hidden="true"
           className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`}

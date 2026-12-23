@@ -12,6 +12,7 @@ import { ContentLoading } from "@/components/shell/content-loading";
 import { NoAccess } from "@/components/shell/no-access";
 import { FILL, ListPage, PageBody, PageHeader } from "@/components/shell/page-header";
 import { buttonClass } from "@/components/ui/button";
+import { TabLinks } from "@/components/ui/tabs";
 import { MODULES, canSeeModule } from "@/config/modules";
 import { can, getCurrentUser } from "@/lib/authorization/server";
 import {
@@ -98,26 +99,14 @@ function Tabs({ query, waitingCount }: { query: CampaignListQuery; waitingCount:
     { waiting: true, label: `Waiting for my approval (${waitingCount})` },
   ];
   return (
-    <nav aria-label="Campaign views">
-      <ul className="flex gap-1 border-b border-line text-sm">
-        {tabs.map((t) => {
-          const active = t.waiting === query.waiting;
-          return (
-            <li key={t.label}>
-              <Link
-                href={campaignListHref({ ...query, status: null, page: 1 }, { waiting: t.waiting })}
-                aria-current={active ? "page" : undefined}
-                className={`-mb-px flex h-10 items-center border-b-2 px-3 font-medium no-underline ${
-                  active ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink"
-                }`}
-              >
-                {t.label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <TabLinks
+      label="Campaign views"
+      tabs={tabs.map((t) => ({
+        label: t.label,
+        href: campaignListHref({ ...query, status: null, page: 1 }, { waiting: t.waiting }),
+        active: t.waiting === query.waiting,
+      }))}
+    />
   );
 }
 

@@ -240,7 +240,11 @@ export function SettingHistoryPanel({
       <dialog
         ref={ref}
         aria-labelledby={titleId}
-        onClose={() => setOpen(false)}
+        onClose={(e) => {
+          // The Restore confirmation inside this panel also fires "close" here (React passes
+          // it up); only this panel's own close should shut it.
+          if (e.target === e.currentTarget) setOpen(false);
+        }}
         onClick={(e) => {
           if (e.target === e.currentTarget) setOpen(false); // a click on the dimmed backdrop
         }}

@@ -9,6 +9,7 @@ import { CampaignPageStateProvider } from "@/components/campaigns/campaign-page-
 import { CampaignTabs } from "@/components/campaigns/campaign-tabs";
 import { NoAccess } from "@/components/shell/no-access";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { ChangeHistoryLink } from "@/components/ui/change-history-link";
 import { buttonClass } from "@/components/ui/button";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import { ShowEarlier } from "@/components/campaigns/show-earlier";
@@ -446,15 +447,7 @@ function Timeline({
           </ol>
         </ShowEarlier>
       )}
-      {historyHref && (
-        <Link
-          href={historyHref}
-          className="inline-flex items-center gap-1 text-[13px] text-brand underline-offset-2 hover:underline"
-        >
-          Every change in Change History
-          <ChevronRight aria-hidden="true" className="size-3.5" />
-        </Link>
-      )}
+      {historyHref && <ChangeHistoryLink href={historyHref} />}
     </section>
   );
 }

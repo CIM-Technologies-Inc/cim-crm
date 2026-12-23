@@ -84,7 +84,20 @@ async function Results({ query }: { query: AuditQuery }) {
       query.page > 1
         ? ["This page is empty.", auditHref(query, { page: 1 }), "Go to the first page"]
         : filtered
-          ? ["Nothing matches this search.", "/admin/change-history", "Clear the search"]
+          ? [
+              "Nothing matches this search.",
+              auditHref(query, {
+                from: "",
+                to: "",
+                allDates: false,
+                defaultRange: true,
+                event: "",
+                about: "",
+                actor: "",
+                page: 1,
+              }),
+              "Clear filters",
+            ]
           : query.defaultRange
             ? [
                 `Nothing was recorded in the last ${AUDIT_DEFAULT_DAYS} days.`,

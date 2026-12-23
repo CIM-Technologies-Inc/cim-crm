@@ -35,9 +35,8 @@ export function UsersTable({ rows, query }: { rows: UserListRow[]; query: UserLi
                   </p>
                 </div>
                 <p className="truncate text-[13px] text-muted">{u.email}</p>
-                <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-ink/80">
+                <p className="mt-1 flex flex-wrap items-center gap-x-3 text-[13px] text-ink/80">
                   <span>{u.role_name ?? "No role"}</span>
-                  <span aria-hidden="true">·</span>
                   <Status user={u} />
                 </p>
               </div>

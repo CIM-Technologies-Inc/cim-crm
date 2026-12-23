@@ -4,7 +4,6 @@
 // Rename and Retire on each item; retired items can be shown and restored. The page shows the
 // change controls only with lists.update; the Server Functions and the database check again,
 // including that names and codes are unique in the list. Items are never deleted.
-import Link from "next/link";
 import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
 import { Search } from "lucide-react";
 
@@ -21,6 +20,7 @@ import {
   RequiredMark,
   SubmitButton,
 } from "@/components/forms/form-fields";
+import { ChangeHistoryLink } from "@/components/ui/change-history-link";
 import { buttonClass } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LocalDateTime } from "@/components/ui/local-date-time";
@@ -187,11 +187,7 @@ export function ListItemsPanel({
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-3 text-[13px] text-muted">
         <p>Items are never deleted. A retired item can be restored.</p>
-        {historyHref && (
-          <Link href={historyHref} className="text-brand underline-offset-2 hover:underline">
-            See list changes in Change History
-          </Link>
-        )}
+        {historyHref && <ChangeHistoryLink href={historyHref} />}
       </div>
     </section>
   );
@@ -246,7 +242,7 @@ function ItemFields({
       </div>
       <div className="space-y-1.5">
         <label htmlFor={`${id}-code`} className="block text-sm font-medium text-ink">
-          Code <span className="font-normal text-muted">(optional)</span>
+          Code
         </label>
         <input
           id={`${id}-code`}

@@ -143,15 +143,12 @@ export function CampaignTable({ rows }: { rows: CampaignListRow[] }) {
               className="block space-y-0.5 px-1 py-3 no-underline hover:bg-surface/60"
             >
               <p className="truncate font-semibold text-ink">{c.name}</p>
-              <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-ink/80">
+              <p className="flex flex-wrap items-center gap-x-3 text-[13px] text-ink/80">
                 <StatusDot tone={STATUS_TONE[c.status]}>{STATUS_LABEL[c.status]}</StatusDot>
                 {c.start_date && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {formatDate(c.start_date)} – {formatDate(c.end_date)}
-                    </span>
-                  </>
+                  <span>
+                    {formatDate(c.start_date)} – {formatDate(c.end_date)}
+                  </span>
                 )}
               </p>
             </Link>

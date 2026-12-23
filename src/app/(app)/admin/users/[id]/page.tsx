@@ -5,9 +5,10 @@ import { ChevronRight } from "lucide-react";
 
 import { NoAccess } from "@/components/shell/no-access";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { ChangeHistoryLink } from "@/components/ui/change-history-link";
 import { buttonClass } from "@/components/ui/button";
 import { LocalDateTime } from "@/components/ui/local-date-time";
-import { Avatar, LastSignIn, UserStatusDot } from "@/components/users/user-bits";
+import { Avatar, LastSignIn, UserStatusPill } from "@/components/users/user-bits";
 import { HistoryList } from "@/components/users/history-list";
 import { ViewOnlyTag } from "@/components/ui/view-only-tag";
 import {
@@ -122,7 +123,11 @@ async function UserContent({
 
   return (
     <>
-      <PageHeader title={user.display_name} breadcrumb={BREADCRUMB} />
+      <PageHeader
+        title={user.display_name}
+        breadcrumb={BREADCRUMB}
+        badge={<UserStatusPill user={user} />}
+      />
       <PageBody>
         <div className="max-w-3xl space-y-8">
           {!canUpdate && !canAssign && !canDeactivate && (
@@ -167,9 +172,6 @@ function Profile({ user, controls }: { user: UserDetail; controls: Controls }) {
             Profile
           </h2>
           <p className="truncate text-sm text-muted">{user.email}</p>
-          <p className="text-sm">
-            <UserStatusDot user={user} />
-          </p>
         </div>
       </div>
       <dl className="divide-y divide-line-soft border-y border-line text-sm">
@@ -347,10 +349,7 @@ async function HistoryEntries({
             ? `Latest ${result.entries.length} of ${new Intl.NumberFormat("en").format(result.total)} entries`
             : `${result.total} ${result.total === 1 ? "entry" : "entries"}`}
         </p>
-        <Link href={fullHistory} className={buttonClass.secondary}>
-          View full history
-          <ChevronRight aria-hidden="true" className="size-4" />
-        </Link>
+        <ChangeHistoryLink href={fullHistory} />
       </div>
     </div>
   );

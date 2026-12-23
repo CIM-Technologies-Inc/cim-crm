@@ -6,8 +6,9 @@ import { Check, Minus, ShieldCheck } from "lucide-react";
 import { AddRoleButton, RoleEditor } from "@/components/roles/role-editor";
 import { ContentLoading } from "@/components/shell/content-loading";
 import { NoAccess } from "@/components/shell/no-access";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { PageBody, PageHeader, STICKY_HEAD } from "@/components/shell/page-header";
 import { StatusDot } from "@/components/ui/status-dot";
+import { TabLinks } from "@/components/ui/tabs";
 import { MODULES } from "@/config/modules";
 import { can, getCurrentUser } from "@/lib/authorization/server";
 import {
@@ -101,31 +102,19 @@ async function Content({
 
 function ViewTabs({ current, roleParam }: { current: View; roleParam: string | undefined }) {
   return (
-    <nav aria-label="Roles & Permissions views">
-      <ul className="inline-flex gap-1 rounded-xl border border-line bg-card p-1 shadow-sm">
-        {VIEWS.map((v) => {
-          const active = v.key === current;
-          const query = new URLSearchParams();
-          if (v.key === "compare") query.set("view", "compare");
-          else if (roleParam) query.set("role", roleParam);
-          const href = query.size > 0 ? `/admin/roles?${query}` : "/admin/roles";
-          return (
-            <li key={v.key}>
-              <Link
-                href={href}
-                scroll={false}
-                aria-current={active ? "page" : undefined}
-                className={`inline-flex h-9 items-center rounded-lg px-3.5 text-sm font-semibold no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                  active ? "bg-brand text-white" : "text-muted hover:bg-surface hover:text-ink"
-                }`}
-              >
-                {v.label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <TabLinks
+      label="Roles & Permissions views"
+      tabs={VIEWS.map((v) => {
+        const query = new URLSearchParams();
+        if (v.key === "compare") query.set("view", "compare");
+        else if (roleParam) query.set("role", roleParam);
+        return {
+          label: v.label,
+          href: query.size > 0 ? `/admin/roles?${query}` : "/admin/roles",
+          active: v.key === current,
+        };
+      })}
+    />
   );
 }
 
@@ -305,20 +294,29 @@ function PermissionMatrix({ roles, groups }: { roles: RoleSummary[]; groups: Per
         What each role can do
       </h2>
 
-      {/* Tablets and wider: permissions down the side, roles across the top. */}
-      <div className="hidden overflow-x-auto md:block">
+      {/* Tablets and wider: permissions down the side, roles across the top. The grid scrolls
+          in its own area, so the role names stay pinned at the top (as on the long lists). */}
+      <div
+        role="region"
+        aria-label="Permissions by role"
+        tabIndex={0}
+        className="hidden overflow-auto rounded-lg border border-line focus-visible:outline-2 focus-visible:outline-brand md:block md:max-h-[max(24rem,calc(100dvh-10rem))]"
+      >
         <table className="w-full min-w-[52rem] border-separate border-spacing-0 text-left text-sm">
           <caption className="sr-only">Permissions granted by each role</caption>
           <thead className="text-xs text-muted">
             <tr>
-              <th scope="col" className="border-b border-line px-3 py-2.5 font-medium">
+              <th
+                scope="col"
+                className={`border-b border-line px-3 py-2.5 font-medium ${STICKY_HEAD}`}
+              >
                 Permission
               </th>
               {roles.map((r) => (
                 <th
                   key={r.id}
                   scope="col"
-                  className="w-24 border-b border-line px-2 py-2.5 text-center align-bottom font-medium"
+                  className={`w-24 border-b border-line px-2 py-2.5 text-center align-bottom font-medium ${STICKY_HEAD}`}
                 >
                   {r.name}
                   {!r.isActive && <span className="block font-normal">(retired)</span>}

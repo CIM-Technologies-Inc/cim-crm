@@ -1,6 +1,6 @@
 // Small pieces shared by the Users list and the user page.
 import { LocalDateTime } from "@/components/ui/local-date-time";
-import { StatusDot } from "@/components/ui/status-dot";
+import { StatusDot, StatusPill } from "@/components/ui/status-dot";
 import type { UserStatus } from "@/lib/users/list";
 
 function initials(name: string): string {
@@ -24,14 +24,23 @@ export function Avatar({ name, size = "sm" }: { name: string; size?: "sm" | "lg"
 }
 
 /** Status as a dot plus words, never colour alone (kickoff §8.3). */
-export function UserStatusDot({
-  user,
-}: {
-  user: { status: UserStatus; must_change_password: boolean };
-}) {
-  if (user.status === "deactivated") return <StatusDot tone="off">Deactivated</StatusDot>;
-  if (user.must_change_password) return <StatusDot tone="warn">Password not changed</StatusDot>;
-  return <StatusDot tone="ok">Active</StatusDot>;
+type StatusUser = { status: UserStatus; must_change_password: boolean };
+
+function userStatus(user: StatusUser): { tone: "ok" | "warn" | "off"; label: string } {
+  if (user.status === "deactivated") return { tone: "off", label: "Deactivated" };
+  if (user.must_change_password) return { tone: "warn", label: "Password not changed" };
+  return { tone: "ok", label: "Active" };
+}
+
+export function UserStatusDot({ user }: { user: StatusUser }) {
+  const s = userStatus(user);
+  return <StatusDot tone={s.tone}>{s.label}</StatusDot>;
+}
+
+/** The same status as a pill, beside the user's name at the top of their page. */
+export function UserStatusPill({ user }: { user: StatusUser }) {
+  const s = userStatus(user);
+  return <StatusPill tone={s.tone}>{s.label}</StatusPill>;
 }
 
 export function LastSignIn({ value }: { value: string | null }) {

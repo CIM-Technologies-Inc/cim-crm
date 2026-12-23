@@ -110,7 +110,7 @@ export function AuditToolbar({ query }: { query: AuditQuery }) {
             })}
             className={buttonClass.ghost}
           >
-            Clear
+            Clear filters
           </Link>
         )}
       </div>

@@ -43,9 +43,12 @@ export function ConfirmDialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={(e) => {
+        if (e.target === e.currentTarget) onClose(); // only this dialog's own close
+      }}
       onCancel={(e) => {
-        if (pending) e.preventDefault(); // keep it open while the change is being saved
+        // Keep it open while the change is being saved.
+        if (e.target === e.currentTarget && pending) e.preventDefault();
       }}
       className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-line bg-card p-0 text-ink shadow-lg backdrop:bg-ink/40"
     >

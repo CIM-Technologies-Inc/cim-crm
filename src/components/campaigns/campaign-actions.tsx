@@ -26,6 +26,7 @@ import {
 import {
   FieldError,
   FormMessage,
+  RequiredLegend,
   RequiredMark,
   SubmitButton,
 } from "@/components/forms/form-fields";
@@ -251,8 +252,9 @@ function DecideButton({
           )}
           <TextAreaField
             name="note"
-            label={approve ? "Note (optional)" : "Reason"}
+            label={approve ? "Note" : "Reason"}
             required={!approve}
+            hideMark
             error={state.fieldErrors?.note}
           />
         </>
@@ -288,6 +290,7 @@ function CloseButton({
           <p className="text-muted">
             The post-campaign review. A closed campaign can&apos;t be changed.
           </p>
+          <RequiredLegend />
           <div className="grid gap-4 sm:grid-cols-2">
             {campaign.budget_visible && (
               <InputField
@@ -353,7 +356,13 @@ function CancelButton({
             A cancelled campaign stays in the list and its history, but can&apos;t be changed or
             restarted.
           </p>
-          <TextAreaField name="reason" label="Reason" required error={state.fieldErrors?.reason} />
+          <TextAreaField
+            name="reason"
+            label="Reason"
+            required
+            hideMark
+            error={state.fieldErrors?.reason}
+          />
         </>
       )}
     </FormDialogButton>
@@ -376,10 +385,13 @@ export function NewCampaignForm({ owners, me }: { owners: NamedItem[]; me: strin
   const ownerId = useId();
   return (
     <form action={action} noValidate className="max-w-xl space-y-5">
+      {/* With only the name to fill in, no asterisk (one-field forms, form-fields.tsx). */}
+      {owners.length > 0 && <RequiredLegend />}
       <InputField
         name="name"
         label="Campaign name"
         required
+        hideMark={owners.length === 0}
         maxLength={200}
         autoFocus
         error={state.fieldErrors?.name}
@@ -536,6 +548,7 @@ function InputField({
   label,
   error,
   required,
+  hideMark = false,
   ...input
 }: {
   name: string;
@@ -543,6 +556,8 @@ function InputField({
   error?: string;
   inputMode?: "decimal" | "numeric";
   required?: boolean;
+  /** One-field forms: no asterisk, as every field is obviously needed. */
+  hideMark?: boolean;
   maxLength?: number;
   autoFocus?: boolean;
 }) {
@@ -551,7 +566,7 @@ function InputField({
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium text-ink">
         {label}
-        {required && <RequiredMark />}
+        {required && !hideMark && <RequiredMark />}
       </label>
       <input
         id={id}
@@ -573,12 +588,15 @@ function TextAreaField({
   label,
   error,
   required,
+  hideMark = false,
   maxLength = 1000,
 }: {
   name: string;
   label: string;
   error?: string;
   required?: boolean;
+  /** One-field forms: no asterisk, as every field is obviously needed. */
+  hideMark?: boolean;
   maxLength?: number;
 }) {
   const id = useId();
@@ -586,7 +604,7 @@ function TextAreaField({
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium text-ink">
         {label}
-        {required && <RequiredMark />}
+        {required && !hideMark && <RequiredMark />}
       </label>
       <textarea
         id={id}
