@@ -507,7 +507,7 @@ function RoleFields({
           rows={2}
           aria-invalid={state.descriptionError ? true : undefined}
           aria-describedby={state.descriptionError ? `${id}-description-error` : undefined}
-          className={`${controlClass} h-auto py-2`}
+          className={`${controlClass} h-auto py-2 sm:h-auto`}
         />
         <FieldError id={`${id}-description-error`} error={state.descriptionError} />
       </div>

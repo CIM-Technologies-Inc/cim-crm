@@ -440,14 +440,14 @@ function CampaignForm({
         <Card title="Objective and audience">
           <Field {...field("objective", "Objective")}>
             {(p) => (
-              <CountedTextarea {...p} rows={3} maxLength={2000} defaultValue={campaign.objective} />
+              <CountedTextarea {...p} rows={6} maxLength={2000} defaultValue={campaign.objective} />
             )}
           </Field>
           <Field {...field("target_audience", "Target audience")}>
             {(p) => (
               <CountedTextarea
                 {...p}
-                rows={3}
+                rows={4}
                 maxLength={1000}
                 defaultValue={campaign.target_audience}
               />
@@ -515,7 +515,8 @@ function CampaignForm({
 // ---------------------------------------------------------------------------------------
 // Building blocks
 // ---------------------------------------------------------------------------------------
-const textareaClass = `${controlClass} h-auto py-2 leading-relaxed`;
+// h-auto at every width: the shared control style fixes the height of one-line inputs.
+const textareaClass = `${controlClass} h-auto sm:h-auto resize-y py-2 leading-relaxed`;
 
 /** A box with a small heading, like the read-only view's boxes. */
 function Card({ title, children }: { title: string; children: ReactNode }) {

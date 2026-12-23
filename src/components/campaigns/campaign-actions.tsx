@@ -44,7 +44,7 @@ import type { CampaignDetail, NamedItem } from "@/lib/campaigns/campaigns";
 
 import { useCampaignPageState } from "./campaign-page-state";
 
-const textareaClass = `${controlClass} h-auto py-2 leading-relaxed`;
+const textareaClass = `${controlClass} h-auto sm:h-auto py-2 leading-relaxed`;
 
 export function CampaignActions({
   campaign,
