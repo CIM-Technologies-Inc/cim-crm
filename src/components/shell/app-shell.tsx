@@ -305,7 +305,7 @@ function ComingSoonGroup({
         onClick={() => setOpened(!open)}
         onMouseEnter={(e) => onTip(label, e.currentTarget)}
         onMouseLeave={onTipEnd}
-        onFocus={(e) => onTip(label, e.currentTarget)}
+        onFocus={(e) => keyboardFocus(e.currentTarget) && onTip(label, e.currentTarget)}
         onBlur={onTipEnd}
         className={`flex h-11 w-full items-center gap-2.5 rounded-md px-2.5 text-sm text-muted hover:bg-sidebar-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand lg:h-9 ${RAIL_ITEM}`}
       >
@@ -348,7 +348,7 @@ function NavItem({
         onClick={onNavigate}
         onMouseEnter={(e) => onTip(m.label, e.currentTarget)}
         onMouseLeave={onTipEnd}
-        onFocus={(e) => onTip(m.label, e.currentTarget)}
+        onFocus={(e) => keyboardFocus(e.currentTarget) && onTip(m.label, e.currentTarget)}
         onBlur={onTipEnd}
         aria-current={active ? "page" : undefined}
         className={`relative flex h-11 items-center gap-2.5 rounded-md px-2.5 text-sm no-underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand lg:h-9 ${RAIL_ITEM} ${
@@ -370,4 +370,11 @@ function NavItem({
       </NextLink>
     </li>
   );
+}
+
+// Tooltips open on focus only for keyboard users. A link clicked with the mouse keeps focus,
+// and the browser focuses it again when the window comes back (after a screenshot, say),
+// which would open the tooltip over the page with no pointer on it.
+function keyboardFocus(el: HTMLElement): boolean {
+  return el.matches(":focus-visible");
 }

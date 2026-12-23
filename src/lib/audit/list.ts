@@ -6,16 +6,15 @@
 // matches.
 import "server-only";
 
+import { DEFAULT_PAGE_SIZE, parsePageSize } from "@/lib/paging";
 import { createClient } from "@/lib/supabase/server";
 
 import { EVENT_KEYS } from "./events";
 
-export const AUDIT_PAGE_SIZE = 25;
 /** Matches past this are not counted or paged (list_audit_logs, migration 25). */
 export const AUDIT_CAP = 1000;
 /** The default date range, in days up to and including today. */
 export const AUDIT_DEFAULT_DAYS = 30;
-const MAX_PAGE = AUDIT_CAP / AUDIT_PAGE_SIZE;
 
 export interface AuditQuery {
   from: string; // YYYY-MM-DD or ""
@@ -25,6 +24,8 @@ export interface AuditQuery {
   about: string;
   actor: string;
   page: number;
+  /** Rows per page (?size=). */
+  size: number;
   /** "dates=all": no date range at all. */
   allDates: boolean;
   /** No dates in the URL, so from and to hold the default last 30 days. */
@@ -88,6 +89,7 @@ export function parseAuditQuery(params: SearchParams): AuditQuery {
   const tz = tzParam.length <= 64 && TIME_ZONE.test(tzParam) ? tzParam : "UTC";
   const event = one(params.event);
   const page = Number.parseInt(one(params.page), 10);
+  const size = parsePageSize(params.size);
   const defaultTo = today(tz);
   const defaultFrom = daysBefore(defaultTo, AUDIT_DEFAULT_DAYS - 1);
   let from = validDate(one(params.from));
@@ -106,7 +108,8 @@ export function parseAuditQuery(params: SearchParams): AuditQuery {
     event: EVENT_KEYS.includes(event) ? event : "",
     about: one(params.about).trim().slice(0, 100),
     actor: one(params.actor).trim().slice(0, 100),
-    page: Number.isFinite(page) && page >= 1 ? Math.min(page, MAX_PAGE) : 1,
+    page: Number.isFinite(page) && page >= 1 ? Math.min(page, Math.ceil(AUDIT_CAP / size)) : 1,
+    size,
     allDates,
     defaultRange,
   };
@@ -132,6 +135,7 @@ export function auditHref(query: AuditQuery, change: Partial<AuditQuery> = {}): 
   if (q.about) params.set("about", q.about);
   if (q.actor) params.set("actor", q.actor);
   if (q.page > 1) params.set("page", String(q.page));
+  if (q.size !== DEFAULT_PAGE_SIZE) params.set("size", String(q.size));
   const search = params.toString();
   return `/admin/change-history${search ? `?${search}` : ""}`;
 }
@@ -162,8 +166,8 @@ export async function fetchAuditLogs(query: AuditQuery): Promise<AuditResult> {
     p_event: query.event || null,
     p_about: query.about || null,
     p_actor: query.actor || null,
-    p_limit: AUDIT_PAGE_SIZE,
-    p_offset: (query.page - 1) * AUDIT_PAGE_SIZE,
+    p_limit: query.size,
+    p_offset: (query.page - 1) * query.size,
   });
   if (error) {
     console.error("list_audit_logs failed:", error.code);

@@ -3,12 +3,11 @@
 // permissions and leaves out budgets they may not see; the pages check first as well.
 import "server-only";
 
+import { DEFAULT_PAGE_SIZE, parsePageSize } from "@/lib/paging";
 import { isId } from "@/lib/settings/format";
 import { createClient } from "@/lib/supabase/server";
 
 import { isCampaignStatus, type CampaignStatus } from "./format";
-
-export const CAMPAIGNS_PAGE_SIZE = 25;
 
 // ---------------------------------------------------------------------------------------
 // The list
@@ -21,6 +20,8 @@ export interface CampaignListQuery {
   /** The "Waiting for my approval" tab. */
   waiting: boolean;
   page: number;
+  /** Rows per page (?size=). */
+  size: number;
 }
 
 export interface CampaignListRow {
@@ -58,6 +59,7 @@ export function parseCampaignListQuery(params: SearchParams): CampaignListQuery 
     ownerId: isId(owner) ? owner.toLowerCase() : null,
     waiting: one(params.view) === "waiting",
     page: Number.isFinite(page) && page >= 1 ? Math.min(page, MAX_PAGE) : 1,
+    size: parsePageSize(params.size),
   };
 }
 
@@ -74,6 +76,7 @@ export function campaignListHref(
   if (next.brandId) params.set("brand", next.brandId);
   if (next.ownerId) params.set("owner", next.ownerId);
   if (next.page > 1) params.set("page", String(next.page));
+  if (next.size !== DEFAULT_PAGE_SIZE) params.set("size", String(next.size));
   const qs = params.toString();
   return qs ? `/campaigns?${qs}` : "/campaigns";
 }
@@ -89,8 +92,8 @@ export async function fetchCampaignList(query: CampaignListQuery): Promise<Campa
     p_brand_id: query.brandId,
     p_owner_id: query.ownerId,
     p_waiting_for_me: query.waiting,
-    p_limit: CAMPAIGNS_PAGE_SIZE,
-    p_offset: (query.page - 1) * CAMPAIGNS_PAGE_SIZE,
+    p_limit: query.size,
+    p_offset: (query.page - 1) * query.size,
   });
   if (error) {
     console.error("list_campaigns failed:", error.code);

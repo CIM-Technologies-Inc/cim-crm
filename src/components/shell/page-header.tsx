@@ -58,7 +58,38 @@ export function PageHeader({
   );
 }
 
-/** The padded area under the page header. */
-export function PageBody({ children }: { children: ReactNode }) {
-  return <div className="space-y-5 px-4 pb-8 lg:px-8">{children}</div>;
+/** The padded area under the page header. With fill, it takes the rest of a ListPage. */
+export function PageBody({ children, fill = false }: { children: ReactNode; fill?: boolean }) {
+  return <div className={`space-y-5 px-4 pb-8 lg:px-8 ${fill ? FILL : ""}`}>{children}</div>;
 }
+
+// ---------------------------------------------------------------------------------------
+// Long lists (Users, Campaigns, Change History). On tablets and wider the page fills the
+// screen and does not scroll: the title, filters and column labels stay in view, and only
+// the table scrolls, inside its own area (ListScroll), with the pager just under it.
+// Phones keep the normal page scroll. Each level between ListPage and ListScroll takes
+// FILL, so the space left over reaches the table.
+// ---------------------------------------------------------------------------------------
+
+/** Takes the space left over in a ListPage, passing it on to its own children. */
+export const FILL = "md:flex md:min-h-0 md:flex-1 md:flex-col";
+
+/** The whole page of a long list: the height of the screen, under the phone/tablet top bar. */
+export function ListPage({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col md:h-[calc(100dvh-3.5rem)] md:min-h-[32rem] lg:h-dvh">
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The table's scroll area: as tall as its rows, never taller than the space left. Put
+ * STICKY_HEAD on each column label so the labels stay at the top while the rows scroll.
+ */
+export function ListScroll({ children }: { children: ReactNode }) {
+  return <div className="hidden overflow-auto md:block md:min-h-0">{children}</div>;
+}
+
+/** For each <th> of a ListScroll table: stays at the top of the scroll area. */
+export const STICKY_HEAD = "sticky top-0 z-10 bg-card";

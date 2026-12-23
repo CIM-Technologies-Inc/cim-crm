@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { ArrowDown, ArrowUp } from "lucide-react";
 
+import { ListScroll, STICKY_HEAD } from "@/components/shell/page-header";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import {
   userListHref,
@@ -46,16 +47,22 @@ export function UsersTable({ rows, query }: { rows: UserListRow[]; query: UserLi
       </ul>
 
       {/* Tablets and wider */}
-      <div className="hidden overflow-x-auto md:block">
+      <ListScroll>
         <table className="w-full min-w-[46rem] border-separate border-spacing-0 text-left text-sm">
           <caption className="sr-only">Users</caption>
           <thead className="text-xs text-muted">
             <tr>
               <SortHeader label="Name" sort="name" query={query} className="w-[36%]" />
-              <th scope="col" className="border-b border-line px-3 py-2.5 font-medium">
+              <th
+                scope="col"
+                className={`border-b border-line px-3 py-2.5 font-medium ${STICKY_HEAD}`}
+              >
                 Role
               </th>
-              <th scope="col" className="border-b border-line px-3 py-2.5 font-medium">
+              <th
+                scope="col"
+                className={`border-b border-line px-3 py-2.5 font-medium ${STICKY_HEAD}`}
+              >
                 Status
               </th>
               <SortHeader label="Last sign-in" sort="last_sign_in" query={query} />
@@ -95,7 +102,7 @@ export function UsersTable({ rows, query }: { rows: UserListRow[]; query: UserLi
             ))}
           </tbody>
         </table>
-      </div>
+      </ListScroll>
     </>
   );
 }
@@ -120,7 +127,7 @@ function SortHeader({
     <th
       scope="col"
       aria-sort={active ? (query.desc ? "descending" : "ascending") : undefined}
-      className={`border-b border-line px-3 py-2.5 font-medium ${className}`}
+      className={`border-b border-line px-3 py-2.5 font-medium ${STICKY_HEAD} ${className}`}
     >
       <Link
         href={userListHref(query, { sort, desc: nextDesc, page: 1 })}

@@ -1,6 +1,7 @@
 // Change History results. Wide screens: a table. Phones: one compact block per entry.
 import Link from "next/link";
 
+import { ListScroll, STICKY_HEAD } from "@/components/shell/page-header";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import type { AuditRow } from "@/lib/audit/list";
 
@@ -73,13 +74,17 @@ export function AuditTable({ rows }: { rows: AuditRow[] }) {
       </ul>
 
       {/* Tablets and wider */}
-      <div className="hidden overflow-x-auto md:block">
+      <ListScroll>
         <table className="w-full min-w-[48rem] border-separate border-spacing-0 text-left text-sm">
           <caption className="sr-only">Change history</caption>
           <thead className="text-xs text-muted">
             <tr>
               {["Date and time", "Event", "Details", "About", "Done by"].map((h) => (
-                <th key={h} scope="col" className="border-b border-line px-3 py-2.5 font-medium">
+                <th
+                  key={h}
+                  scope="col"
+                  className={`border-b border-line px-3 py-2.5 font-medium ${STICKY_HEAD}`}
+                >
                   {h}
                 </th>
               ))}
@@ -105,7 +110,7 @@ export function AuditTable({ rows }: { rows: AuditRow[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ListScroll>
     </>
   );
 }

@@ -5,7 +5,7 @@ import { UserPlus } from "lucide-react";
 
 import { ContentLoading } from "@/components/shell/content-loading";
 import { NoAccess } from "@/components/shell/no-access";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { FILL, ListPage, PageBody, PageHeader } from "@/components/shell/page-header";
 import { buttonClass } from "@/components/ui/button";
 import { UsersPagination } from "@/components/users/users-pagination";
 import { UsersTable } from "@/components/users/users-table";
@@ -29,7 +29,7 @@ const PAGE = MODULES.find((m) => m.key === "admin_users")!;
 // hiding the menu item is not enough, and list_users checks users.view again in the database.
 export default function UsersPage({ searchParams }: PageProps<"/admin/users">) {
   return (
-    <>
+    <ListPage>
       <PageHeader
         title={PAGE.label}
         actions={
@@ -38,12 +38,12 @@ export default function UsersPage({ searchParams }: PageProps<"/admin/users">) {
           </Suspense>
         }
       />
-      <PageBody>
+      <PageBody fill>
         <Suspense fallback={<ContentLoading label="Loading users…" rows={6} />}>
           <UsersContent searchParams={searchParams} />
         </Suspense>
       </PageBody>
-    </>
+    </ListPage>
   );
 }
 
@@ -69,7 +69,7 @@ async function UsersContent({
   const roles = await fetchRoleOptions();
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${FILL}`}>
       <UsersToolbar query={query} roles={roles} />
       {/* A new key per search shows the loading state while the next results load. */}
       <Suspense key={userListHref(query, {})} fallback={<UsersLoading />}>
@@ -117,7 +117,7 @@ async function UsersResults({ query }: { query: UserListQuery }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className={`space-y-3 ${FILL}`}>
       <UsersTable rows={result.rows} query={query} />
       <UsersPagination query={query} total={result.total} />
     </div>

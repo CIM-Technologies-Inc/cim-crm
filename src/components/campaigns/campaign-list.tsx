@@ -6,13 +6,14 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { ListScroll, STICKY_HEAD } from "@/components/shell/page-header";
 import { AutoSubmitSelect } from "@/components/users/auto-submit-select";
 import { buttonClass } from "@/components/ui/button";
 import { Pager } from "@/components/ui/pager";
 import { controlClass } from "@/components/ui/select";
 import { StatusDot } from "@/components/ui/status-dot";
+import { DEFAULT_PAGE_SIZE } from "@/lib/paging";
 import {
-  CAMPAIGNS_PAGE_SIZE,
   campaignListHref,
   type CampaignListQuery,
   type CampaignListRow,
@@ -46,6 +47,7 @@ export function CampaignToolbar({
       className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
     >
       {query.waiting && <input type="hidden" name="view" value="waiting" />}
+      {query.size !== DEFAULT_PAGE_SIZE && <input type="hidden" name="size" value={query.size} />}
       <div className="relative col-span-2 sm:w-72 sm:flex-none">
         <label htmlFor="campaigns-q" className="sr-only">
           Search campaigns
@@ -158,7 +160,7 @@ export function CampaignTable({ rows }: { rows: CampaignListRow[] }) {
       </ul>
 
       {/* Tablets and wider */}
-      <div className="hidden overflow-x-auto md:block">
+      <ListScroll>
         <table className="w-full min-w-[42rem] border-separate lg:min-w-[52rem] border-spacing-0 text-left text-sm">
           <caption className="sr-only">Campaigns</caption>
           <thead className="text-xs text-muted">
@@ -215,7 +217,7 @@ export function CampaignTable({ rows }: { rows: CampaignListRow[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ListScroll>
     </>
   );
 }
@@ -226,16 +228,20 @@ export function CampaignPagination({ query, total }: { query: CampaignListQuery;
       label="Campaign pages"
       noun={["campaign", "campaigns"]}
       page={query.page}
-      pageSize={CAMPAIGNS_PAGE_SIZE}
+      pageSize={query.size}
       total={total}
       hrefFor={(page) => campaignListHref(query, { page })}
+      sizeHrefFor={(size) => campaignListHref(query, { size, page: 1 })}
     />
   );
 }
 
 function Th({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <th scope="col" className={`border-b border-line px-3 py-2.5 font-medium ${className}`}>
+    <th
+      scope="col"
+      className={`border-b border-line px-3 py-2.5 font-medium ${STICKY_HEAD} ${className}`}
+    >
       {children}
     </th>
   );

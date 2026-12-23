@@ -1,6 +1,6 @@
 // The Users list's page controls. Pages live in the URL.
 import { Pager } from "@/components/ui/pager";
-import { USERS_PAGE_SIZE, userListHref, type UserListQuery } from "@/lib/users/list";
+import { userListHref, type UserListQuery } from "@/lib/users/list";
 
 export function UsersPagination({ query, total }: { query: UserListQuery; total: number }) {
   return (
@@ -8,9 +8,10 @@ export function UsersPagination({ query, total }: { query: UserListQuery; total:
       label="Users pages"
       noun={["user", "users"]}
       page={query.page}
-      pageSize={USERS_PAGE_SIZE}
+      pageSize={query.size}
       total={total}
       hrefFor={(page) => userListHref(query, { page })}
+      sizeHrefFor={(size) => userListHref(query, { size, page: 1 })}
     />
   );
 }

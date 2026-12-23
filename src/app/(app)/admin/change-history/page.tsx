@@ -6,13 +6,12 @@ import { AuditTable } from "@/components/audit/audit-table";
 import { AuditToolbar } from "@/components/audit/audit-toolbar";
 import { ContentLoading } from "@/components/shell/content-loading";
 import { NoAccess } from "@/components/shell/no-access";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { FILL, ListPage, PageBody, PageHeader } from "@/components/shell/page-header";
 import { Pager } from "@/components/ui/pager";
 import { MODULES } from "@/config/modules";
 import {
   AUDIT_CAP,
   AUDIT_DEFAULT_DAYS,
-  AUDIT_PAGE_SIZE,
   auditDatesHref,
   auditHref,
   fetchAuditLogs,
@@ -31,14 +30,14 @@ const PAGE = MODULES.find((m) => m.key === "admin_change_history")!;
 // check and the search run inside <Suspense>. list_audit_logs checks audit_logs.view again.
 export default function ChangeHistoryPage({ searchParams }: PageProps<"/admin/change-history">) {
   return (
-    <>
+    <ListPage>
       <PageHeader title={PAGE.label} />
-      <PageBody>
+      <PageBody fill>
         <Suspense fallback={<ContentLoading label="Loading change history…" rows={8} />}>
           <Content searchParams={searchParams} />
         </Suspense>
       </PageBody>
-    </>
+    </ListPage>
   );
 }
 
@@ -50,7 +49,7 @@ async function Content({
   if (!(await can("audit_logs.view"))) return <NoAccess />;
   const query = parseAuditQuery(await searchParams);
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${FILL}`}>
       <AuditToolbar query={query} />
       <DateRangeNote query={query} />
       {/* A new key per search shows the loading state while the next results load. */}
@@ -106,16 +105,17 @@ async function Results({ query }: { query: AuditQuery }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className={`space-y-3 ${FILL}`}>
       <AuditTable rows={result.rows} />
       <Pager
         label="Change history pages"
         noun={["entry", "entries"]}
         page={query.page}
-        pageSize={AUDIT_PAGE_SIZE}
+        pageSize={query.size}
         total={result.total}
         capped={result.capped}
         hrefFor={(page) => auditHref(query, { page })}
+        sizeHrefFor={(size) => auditHref(query, { size, page: 1 })}
       />
       {result.capped && (
         <p className="text-[13px] text-muted">

@@ -7,6 +7,7 @@ import { Search } from "lucide-react";
 
 import { buttonClass } from "@/components/ui/button";
 import { controlClass } from "@/components/ui/select";
+import { DEFAULT_PAGE_SIZE } from "@/lib/paging";
 import type { RoleOption, UserListQuery } from "@/lib/users/list";
 
 import { AutoSubmitSelect } from "./auto-submit-select";
@@ -64,6 +65,7 @@ export function UsersToolbar({ query, roles }: { query: UserListQuery; roles: Ro
       {/* Keep the current sort; a new search starts again at page 1. */}
       {query.sort !== "name" && <input type="hidden" name="sort" value={query.sort} />}
       {query.desc && <input type="hidden" name="dir" value="desc" />}
+      {query.size !== DEFAULT_PAGE_SIZE && <input type="hidden" name="size" value={query.size} />}
       <button type="submit" className={`${buttonClass.secondary} sr-only focus:not-sr-only`}>
         Apply
       </button>

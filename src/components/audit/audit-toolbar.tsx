@@ -6,7 +6,8 @@ import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
 import { Select, controlClass } from "@/components/ui/select";
 import { EVENT_GROUPS } from "@/lib/audit/events";
-import { hasFilters, type AuditQuery } from "@/lib/audit/list";
+import { auditHref, hasFilters, type AuditQuery } from "@/lib/audit/list";
+import { DEFAULT_PAGE_SIZE } from "@/lib/paging";
 
 import { TimeZoneField } from "./time-zone-field";
 
@@ -90,12 +91,25 @@ export function AuditToolbar({ query }: { query: AuditQuery }) {
       </Field>
       <TimeZoneField fallback={query.tz} />
       {query.allDates && <input type="hidden" name="dates" value="all" />}
+      {query.size !== DEFAULT_PAGE_SIZE && <input type="hidden" name="size" value={query.size} />}
       <div className="col-span-2 flex items-center gap-2 md:col-span-1">
         <button type="submit" className={buttonClass.primary}>
           Search
         </button>
         {hasFilters(query) && (
-          <Link href="/admin/change-history" className={buttonClass.ghost}>
+          <Link
+            href={auditHref(query, {
+              from: "",
+              to: "",
+              allDates: false,
+              defaultRange: true,
+              event: "",
+              about: "",
+              actor: "",
+              page: 1,
+            })}
+            className={buttonClass.ghost}
+          >
             Clear
           </Link>
         )}

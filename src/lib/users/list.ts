@@ -2,9 +2,8 @@
 // list_users checks users.view itself; the page also checks it first (defence in depth).
 import "server-only";
 
+import { DEFAULT_PAGE_SIZE, parsePageSize } from "@/lib/paging";
 import { createClient } from "@/lib/supabase/server";
-
-export const USERS_PAGE_SIZE = 25;
 
 export const USER_SORTS = ["name", "email", "last_sign_in", "created"] as const;
 export type UserSort = (typeof USER_SORTS)[number];
@@ -19,6 +18,8 @@ export interface UserListQuery {
   sort: UserSort;
   desc: boolean;
   page: number;
+  /** Rows per page (?size=). */
+  size: number;
 }
 
 export interface UserListRow {
@@ -59,6 +60,7 @@ export function parseUserListQuery(params: SearchParams): UserListQuery {
     sort: (USER_SORTS as readonly string[]).includes(sort) ? (sort as UserSort) : "name",
     desc: one(params.dir) === "desc",
     page: Number.isFinite(page) && page >= 1 ? Math.min(page, MAX_PAGE) : 1,
+    size: parsePageSize(params.size),
   };
 }
 
@@ -72,6 +74,7 @@ export function userListHref(query: UserListQuery, change: Partial<UserListQuery
   if (next.sort !== "name") params.set("sort", next.sort);
   if (next.desc) params.set("dir", "desc");
   if (next.page > 1) params.set("page", String(next.page));
+  if (next.size !== DEFAULT_PAGE_SIZE) params.set("size", String(next.size));
   const qs = params.toString();
   return qs ? `/admin/users?${qs}` : "/admin/users";
 }
@@ -86,8 +89,8 @@ export async function fetchUserList(query: UserListQuery): Promise<UserListResul
     p_status: query.status,
     p_sort: query.sort,
     p_desc: query.desc,
-    p_limit: USERS_PAGE_SIZE,
-    p_offset: (query.page - 1) * USERS_PAGE_SIZE,
+    p_limit: query.size,
+    p_offset: (query.page - 1) * query.size,
   });
   if (error) {
     console.error("list_users failed:", error.code);

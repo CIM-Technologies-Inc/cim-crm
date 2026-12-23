@@ -10,7 +10,7 @@ import {
 } from "@/components/campaigns/campaign-list";
 import { ContentLoading } from "@/components/shell/content-loading";
 import { NoAccess } from "@/components/shell/no-access";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { FILL, ListPage, PageBody, PageHeader } from "@/components/shell/page-header";
 import { buttonClass } from "@/components/ui/button";
 import { MODULES, canSeeModule } from "@/config/modules";
 import { can, getCurrentUser } from "@/lib/authorization/server";
@@ -34,7 +34,7 @@ const PAGE = MODULES.find((m) => m.key === "campaigns")!;
 // where they may not see them.
 export default function CampaignsPage({ searchParams }: PageProps<"/campaigns">) {
   return (
-    <>
+    <ListPage>
       <PageHeader
         title={PAGE.label}
         actions={
@@ -43,12 +43,12 @@ export default function CampaignsPage({ searchParams }: PageProps<"/campaigns">)
           </Suspense>
         }
       />
-      <PageBody>
+      <PageBody fill>
         <Suspense fallback={<ContentLoading label="Loading campaigns…" rows={6} />}>
           <CampaignsContent searchParams={searchParams} />
         </Suspense>
       </PageBody>
-    </>
+    </ListPage>
   );
 }
 
@@ -81,7 +81,7 @@ async function CampaignsContent({
   ]);
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${FILL}`}>
       {canApprove && <Tabs query={query} waitingCount={waitingCount} />}
       <CampaignToolbar query={query} brands={options.brands} owners={owners} />
       {/* A new key per search shows the loading state while the next results load. */}
@@ -166,7 +166,7 @@ async function CampaignResults({ query }: { query: CampaignListQuery }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className={`space-y-3 ${FILL}`}>
       <CampaignTable rows={result.rows} />
       <CampaignPagination query={query} total={result.total} />
     </div>
