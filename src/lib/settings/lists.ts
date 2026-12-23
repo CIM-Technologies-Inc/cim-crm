@@ -34,7 +34,14 @@ interface ItemRow extends ListItem {
   list_key: string;
 }
 
-/** Every list with its items, or null if they could not be read. */
+/**
+ * Lists kept in the database but not shown until a module uses them. Reasons is for the
+ * Leads and Handoffs modules (disqualification, rejection and loss reasons); its values are
+ * to be agreed with Marketing then (open-decisions.md, OD-49).
+ */
+const HIDDEN_LISTS = new Set(["reasons"]);
+
+/** Every shown list with its items, or null if they could not be read. */
 export async function fetchLists(): Promise<EditableList[] | null> {
   const supabase = await createClient();
   const [lists, items] = await Promise.all([
@@ -62,16 +69,18 @@ export async function fetchLists(): Promise<EditableList[] | null> {
   }
   const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 
-  return ((lists.data ?? []) as ListRow[]).map((l) => ({
-    key: l.key,
-    name: l.name,
-    description: l.description,
-    activeCount: Number(l.active_count),
-    retiredCount: Number(l.retired_count),
-    items: (byList.get(l.key) ?? []).sort(
-      (a, b) =>
-        Number(a.status === "retired") - Number(b.status === "retired") ||
-        collator.compare(a.name, b.name),
-    ),
-  }));
+  return ((lists.data ?? []) as ListRow[])
+    .filter((l) => !HIDDEN_LISTS.has(l.key))
+    .map((l) => ({
+      key: l.key,
+      name: l.name,
+      description: l.description,
+      activeCount: Number(l.active_count),
+      retiredCount: Number(l.retired_count),
+      items: (byList.get(l.key) ?? []).sort(
+        (a, b) =>
+          Number(a.status === "retired") - Number(b.status === "retired") ||
+          collator.compare(a.name, b.name),
+      ),
+    }));
 }
