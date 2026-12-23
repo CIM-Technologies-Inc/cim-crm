@@ -40,6 +40,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LocalDateTime } from "@/components/ui/local-date-time";
 import { controlClass } from "@/components/ui/select";
 import { StatusPill } from "@/components/ui/status-dot";
+import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
 import { ViewOnlyTag } from "@/components/ui/view-only-tag";
 import { EVENT_GROUPS } from "@/lib/audit/events";
 
@@ -132,14 +133,6 @@ export function RoleEditor({
 
   const editable = canUpdate && role.isActive && !isOwnRole;
 
-  // Ask before leaving the page with unsaved ticks, as the campaign form does.
-  const unsaved = editable && changes > 0;
-  useEffect(() => {
-    if (!unsaved) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [unsaved]);
   const toggle = (key: string, on: boolean) =>
     setDraft((d) => {
       const next = new Set(d);
@@ -286,6 +279,9 @@ export function RoleEditor({
           </PermissionGroupBox>
         ))}
       </div>
+
+      {/* Ask before leaving the page with unsaved ticks, as the campaign form does. */}
+      <UnsavedChangesGuard dirty={editable && changes > 0} />
 
       {/* ------------------------------------------------------------ save bar */}
       {editable && changes > 0 && (

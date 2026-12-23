@@ -36,6 +36,15 @@ export function AppShell({ children, permissions, userArea, initialRail = "auto"
   const [navOpen, setNavOpen] = useState(false);
   const [rail, setRail] = useState<SidebarRail>(initialRail);
   const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
+
+  // A new page closes the phone menu and any tooltip, also when the page was changed by
+  // something other than a menu click (for example "Leave without saving").
+  const [seenPath, setSeenPath] = useState(pathname);
+  if (seenPath !== pathname) {
+    setSeenPath(pathname);
+    setNavOpen(false);
+    setTip(null);
+  }
   const navRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const modules = visibleModules(permissions);

@@ -29,7 +29,8 @@ export function UserMenu({ name, roleName }: { name: string; roleName: string | 
         <span className="sr-only">, </span>
         <span className="block truncate text-xs text-muted">{role}</span>
       </p>
-      <form action={signOut}>
+      {/* data-leaves-page: a page with unsaved changes asks first (UnsavedChangesGuard). */}
+      <form action={signOut} data-leaves-page>
         <button
           type="submit"
           title="Sign out"

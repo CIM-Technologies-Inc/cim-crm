@@ -13,6 +13,7 @@ export function ConfirmDialog({
   children,
   confirmLabel,
   pendingLabel,
+  cancelLabel = "Cancel",
   pending = false,
   danger = false,
   onConfirm,
@@ -23,6 +24,8 @@ export function ConfirmDialog({
   children: ReactNode;
   confirmLabel: string;
   pendingLabel: string;
+  /** The button that keeps things as they are. It comes first, so it has focus on opening. */
+  cancelLabel?: string;
   pending?: boolean;
   /** Red confirm button, for actions such as deactivating. */
   danger?: boolean;
@@ -64,7 +67,7 @@ export function ConfirmDialog({
             disabled={pending}
             className={buttonClass.secondary}
           >
-            Cancel
+            {cancelLabel}
           </button>
           <button
             type="button"

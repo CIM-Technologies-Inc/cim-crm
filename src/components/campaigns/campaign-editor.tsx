@@ -29,6 +29,7 @@ import { buttonClass } from "@/components/ui/button";
 import { X } from "lucide-react";
 
 import { Select, controlClass } from "@/components/ui/select";
+import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
 import type { CampaignDetail, CampaignOptions, Choice, NamedItem } from "@/lib/campaigns/campaigns";
 import {
   FIELD_LABEL,
@@ -144,14 +145,11 @@ function CampaignForm({
     serverFields[name] ??
     (missing.has(name) ? "Required before you submit." : undefined);
 
-  // Tell the header's buttons about unsaved changes, and ask before leaving the page.
+  // Tell the header's buttons about unsaved changes. Leaving the page asks first
+  // (<UnsavedChangesGuard> below).
   const { setDirty: setPageDirty } = page;
   useEffect(() => {
     setPageDirty(dirty);
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
   }, [dirty, setPageDirty]);
   useEffect(() => () => setPageDirty(false), [setPageDirty]);
 
@@ -228,6 +226,7 @@ function CampaignForm({
     >
       <input type="hidden" name="version" value={campaign.updated_at} />
       <input type="hidden" name="lists" value="1" />
+      <UnsavedChangesGuard dirty={dirty} />
 
       {!dirty && !serverError && state.done && (
         <FormMessage tone="success">{state.done}</FormMessage>
