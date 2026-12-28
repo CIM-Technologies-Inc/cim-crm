@@ -1,7 +1,7 @@
 "use server";
 
-// Changes on the Campaigns screens (migration 23): create, save, submit, approve or reject,
-// close and cancel. Each action checks here that the user holds one of the permissions the
+// Changes on the Campaigns screens (migrations 23 and 28): create, save, submit, approve or
+// reject, close and cancel; and costs: add, mark as paid, void. Each action checks here that the user holds one of the permissions the
 // change can need, and the database function then checks the exact rule for this campaign
 // (owner or creator, status, budget access, approval). Every change writes a change-history
 // entry in the same transaction, without budget amounts. Logs carry the error code only.
@@ -276,13 +276,7 @@ export async function closeCampaign(
   else if (!COUNT.test(leads) || Number(leads) > 1_000_000_000) {
     fieldErrors.actual_leads = "Enter a whole number from 0 to 1,000,000,000.";
   } else review.actual_leads = Number(leads);
-  if (formData.has("actual_spend")) {
-    const spend = text(formData, "actual_spend").replace(/[,\s]/g, "");
-    if (!spend) fieldErrors.actual_spend = "Enter the amount spent.";
-    else if (!MONEY.test(spend))
-      fieldErrors.actual_spend = "Enter an amount, with up to 2 decimals.";
-    else review.actual_spend = Number(spend);
-  }
+  // The actual spend is not typed: the database totals the recorded actual costs (migration 28).
   if (!String(review.results).trim()) fieldErrors.results = "Describe the results.";
   if (!String(review.learnings).trim()) fieldErrors.learnings = "Write down what was learned.";
   if (Object.keys(fieldErrors).length > 0) return { fieldErrors };
@@ -325,4 +319,138 @@ export async function cancelCampaign(
 
   refresh();
   return { done: "Cancelled." };
+}
+
+// ---------------------------------------------------------------------------------------
+// Costs (migration 28). The database checks budget access, the campaign's status and the
+// fields again; the change history names the category and kind, never the amount.
+// ---------------------------------------------------------------------------------------
+const SPEND_ROLES: PermissionKey[] = ["campaigns.manage_own_budget", "campaigns.update"];
+
+const EXPENSE_FIELDS: [RegExp, string][] = [
+  [/category|Choose an active item/i, "category_id"],
+  [/committed or actual/i, "kind"],
+  [/amount/i, "amount"],
+  [/date/i, "spent_on"],
+  [/description/i, "description"],
+  [/reason/i, "reason"],
+];
+
+function expenseError(fn: string, error: { code: string; message: string }): CampaignActionState {
+  if (error.code === "22023") {
+    if (/^Complete |only while|already voided|Only a committed/i.test(error.message)) {
+      return { error: `${error.message}.` };
+    }
+    const field = EXPENSE_FIELDS.find(([re]) => re.test(error.message))?.[1];
+    const message = /^Choose an active item/i.test(error.message)
+      ? "Choose a category from the list. The one you chose may have just been retired."
+      : `${error.message}.`;
+    return field ? { fieldErrors: { [field]: message } } : { error: message };
+  }
+  if (error.code === "P0002") {
+    return { error: "This cost or campaign no longer exists, or you can no longer see it." };
+  }
+  return campaignError(fn, error);
+}
+
+function readMoney(formData: FormData, key: string, fieldErrors: Record<string, string>) {
+  const value = text(formData, key).replace(/[,\s]/g, "");
+  if (!value) return null;
+  if (!MONEY.test(value) || Number(value) <= 0) {
+    fieldErrors[key] = "Enter an amount more than 0, with up to 2 decimals.";
+    return null;
+  }
+  return Number(value);
+}
+
+/** Record a cost against an approved campaign's budget. */
+export async function addExpense(
+  campaignId: string,
+  _prev: CampaignActionState,
+  formData: FormData,
+): Promise<CampaignActionState> {
+  const refused = await allowed(SPEND_ROLES);
+  if (refused) return refused;
+  if (!isId(campaignId)) return { error: GONE };
+
+  const fieldErrors: Record<string, string> = {};
+  const category = text(formData, "category_id");
+  const kind = text(formData, "kind");
+  const date = text(formData, "spent_on");
+  const description = text(formData, "description").trim();
+  if (!isId(category)) fieldErrors.category_id = "Choose a category.";
+  if (kind !== "committed" && kind !== "actual") fieldErrors.kind = "Choose committed or actual.";
+  const amount = readMoney(formData, "amount", fieldErrors);
+  if (amount === null && !fieldErrors.amount) fieldErrors.amount = "Enter the amount.";
+  if (!DATE.test(date)) fieldErrors.spent_on = "Enter the date.";
+  if (!description) fieldErrors.description = "Describe the cost.";
+  else if (description.length > 200) fieldErrors.description = "Use 200 characters or fewer.";
+  if (Object.keys(fieldErrors).length > 0) return { fieldErrors };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("add_campaign_expense", {
+    p_campaign_id: campaignId,
+    p_fields: { category_id: category, kind, amount, spent_on: date, description },
+    p_request_id: randomUUID(),
+  });
+  if (error) return expenseError("add_campaign_expense", error);
+
+  refresh();
+  return { done: "Cost added." };
+}
+
+/** Mark a committed cost as paid: it becomes an actual cost. */
+export async function markExpensePaid(
+  expenseId: string,
+  _prev: CampaignActionState,
+  formData: FormData,
+): Promise<CampaignActionState> {
+  const refused = await allowed(SPEND_ROLES);
+  if (refused) return refused;
+  if (!isId(expenseId)) return { error: GONE };
+
+  const fieldErrors: Record<string, string> = {};
+  const date = text(formData, "spent_on");
+  if (!DATE.test(date)) fieldErrors.spent_on = "Enter the date paid.";
+  const amount = readMoney(formData, "amount", fieldErrors);
+  if (Object.keys(fieldErrors).length > 0) return { fieldErrors };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("mark_campaign_expense_paid", {
+    p_expense_id: expenseId,
+    p_fields: { spent_on: date, ...(amount === null ? {} : { amount }) },
+    p_request_id: randomUUID(),
+  });
+  if (error) return expenseError("mark_campaign_expense_paid", error);
+
+  refresh();
+  return { done: "Marked as paid." };
+}
+
+/** Void a cost with a reason. It stays listed and stops counting. */
+export async function voidExpense(
+  expenseId: string,
+  _prev: CampaignActionState,
+  formData: FormData,
+): Promise<CampaignActionState> {
+  const refused = await allowed(SPEND_ROLES);
+  if (refused) return refused;
+  if (!isId(expenseId)) return { error: GONE };
+
+  const reason = text(formData, "reason").trim();
+  if (!reason) return { fieldErrors: { reason: "Enter a reason for voiding." } };
+  if (reason.length > 1000) {
+    return { fieldErrors: { reason: "The reason can be up to 1000 characters." } };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("void_campaign_expense", {
+    p_expense_id: expenseId,
+    p_reason: reason,
+    p_request_id: randomUUID(),
+  });
+  if (error) return expenseError("void_campaign_expense", error);
+
+  refresh();
+  return { done: "Cost voided." };
 }

@@ -1,40 +1,36 @@
 "use client";
 
-// Two tabs on the campaign page: the campaign itself, and its status timeline. Keeps the
-// page short: the timeline is one click away instead of under a long page.
+// The tabs on the campaign page: the campaign itself, its spend (for people who can see the
+// budget, migration 28) and its status timeline. Keeps the page short: each is one click
+// away instead of under a long page.
 import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { TAB_LIST, tabClass } from "@/components/ui/tabs";
 import { SHOW_DETAILS_EVENT } from "@/lib/campaigns/format";
 
-type Tab = "details" | "timeline";
+export interface CampaignTab {
+  key: string;
+  label: string;
+  content: ReactNode;
+}
 
-export function CampaignTabs({
-  details,
-  timeline,
-  timelineCount,
-}: {
-  details: ReactNode;
-  timeline: ReactNode;
-  timelineCount: number;
-}) {
-  const [tab, setTab] = useState<Tab>("details");
+/** The first tab is the campaign's details. */
+export function CampaignTabs({ tabs }: { tabs: CampaignTab[] }) {
+  const [tab, setTab] = useState(tabs[0].key);
   const id = useId();
   // "Go to this field" links (the submit check, the error summary) switch back to Details.
+  const first = tabs[0].key;
   useEffect(() => {
-    const show = () => setTab("details");
+    const show = () => setTab(first);
     window.addEventListener(SHOW_DETAILS_EVENT, show);
     return () => window.removeEventListener(SHOW_DETAILS_EVENT, show);
-  }, []);
-  const tabs: [Tab, string][] = [
-    ["details", "Details"],
-    ["timeline", `Timeline (${timelineCount})`],
-  ];
+  }, [first]);
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
-    const next: Tab = tab === "details" ? "timeline" : "details";
+    const at = tabs.findIndex((t) => t.key === tab);
+    const next = tabs[(at + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length].key;
     setTab(next);
     document.getElementById(`${id}-${next}-tab`)?.focus();
   }
@@ -42,7 +38,7 @@ export function CampaignTabs({
   return (
     <div className="space-y-5">
       <div role="tablist" aria-label="Campaign" onKeyDown={onKeyDown} className={TAB_LIST}>
-        {tabs.map(([key, label]) => {
+        {tabs.map(({ key, label }) => {
           const active = tab === key;
           return (
             <button
@@ -61,7 +57,7 @@ export function CampaignTabs({
           );
         })}
       </div>
-      {tabs.map(([key]) => (
+      {tabs.map(({ key, content }) => (
         <div
           key={key}
           id={`${id}-${key}-panel`}
@@ -69,7 +65,7 @@ export function CampaignTabs({
           aria-labelledby={`${id}-${key}-tab`}
           hidden={tab !== key}
         >
-          {key === "details" ? details : timeline}
+          {content}
         </div>
       ))}
     </div>

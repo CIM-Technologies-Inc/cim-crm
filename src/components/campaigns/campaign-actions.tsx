@@ -290,17 +290,9 @@ function CloseButton({
           <p className="text-muted">
             The post-campaign review. A closed campaign can&apos;t be changed.
           </p>
+          {campaign.spend && <CloseSpendNote campaign={campaign} spend={campaign.spend} />}
           <RequiredLegend />
           <div className="grid gap-4 sm:grid-cols-2">
-            {campaign.budget_visible && (
-              <InputField
-                name="actual_spend"
-                required
-                label={`Actual spend${campaign.currency?.code ? ` (${campaign.currency.code})` : ""}`}
-                inputMode="decimal"
-                error={state.fieldErrors?.actual_spend}
-              />
-            )}
             <InputField
               name="actual_leads"
               required
@@ -326,6 +318,38 @@ function CloseButton({
         </>
       )}
     </FormDialogButton>
+  );
+}
+
+/** The actual spend the review will record: the total of the recorded actual costs. */
+function CloseSpendNote({
+  campaign,
+  spend,
+}: {
+  campaign: CampaignDetail;
+  spend: NonNullable<CampaignDetail["spend"]>;
+}) {
+  const open = spend.expenses.filter((e) => !e.voided_at && e.kind === "committed").length;
+  return (
+    <div className="space-y-1 rounded-lg border border-line bg-surface px-3 py-2">
+      <p>
+        Actual spend:{" "}
+        <strong className="tabular-nums">
+          {formatMoney(spend.actual, campaign.currency?.code)}
+        </strong>
+        {campaign.budget_amount !== null && (
+          <span className="text-muted">
+            {" "}
+            of {formatMoney(campaign.budget_amount, campaign.currency?.code)} budget
+          </span>
+        )}
+      </p>
+      <p className="text-[13px] text-muted">
+        The total of the actual costs on the Spend tab.
+        {open > 0 &&
+          ` ${open} committed ${open === 1 ? "cost isn't" : "costs aren't"} marked as paid and won't count. Mark ${open === 1 ? "it" : "them"} as paid or void ${open === 1 ? "it" : "them"} first if needed.`}
+      </p>
+    </div>
   );
 }
 
@@ -438,12 +462,14 @@ export function NewCampaignForm({ owners, me }: { owners: NamedItem[]; me: strin
 // ---------------------------------------------------------------------------------------
 
 /** A button that opens a dialog holding a small form. A fresh form each time it opens. */
-function FormDialogButton({
+export function FormDialogButton({
   label,
   icon: Icon,
   primary = false,
   danger = false,
   wide = false,
+  buttonClassName,
+  ariaLabel,
   title,
   submitLabel,
   pendingLabel,
@@ -456,6 +482,10 @@ function FormDialogButton({
   primary?: boolean;
   danger?: boolean;
   wide?: boolean;
+  /** Replaces the button's look (for example a small button in a table row). */
+  buttonClassName?: string;
+  /** The button's accessible name when its text alone is not enough. */
+  ariaLabel?: string;
   title: string;
   submitLabel: string;
   pendingLabel: string;
@@ -498,7 +528,8 @@ function FormDialogButton({
           setOpenedWith(rawState);
           setOpen(true);
         }}
-        className={primary ? buttonClass.primary : buttonClass.secondary}
+        aria-label={ariaLabel}
+        className={buttonClassName ?? (primary ? buttonClass.primary : buttonClass.secondary)}
       >
         <Icon aria-hidden="true" className="size-4" />
         {label}
@@ -512,7 +543,9 @@ function FormDialogButton({
         onCancel={(e) => {
           if (pending) e.preventDefault();
         }}
-        className={`m-auto ${wide ? "w-[min(36rem,calc(100vw-2rem))]" : "w-[min(28rem,calc(100vw-2rem))]"} rounded-lg border border-line bg-card p-0 text-ink shadow-lg backdrop:bg-ink/40`}
+        // Its own text layout: a dialog opened from a table cell must not take the cell's
+        // one-line, right-aligned text.
+        className={`m-auto ${wide ? "w-[min(36rem,calc(100vw-2rem))]" : "w-[min(28rem,calc(100vw-2rem))]"} rounded-lg border border-line bg-card p-0 text-left text-ink whitespace-normal shadow-lg backdrop:bg-ink/40`}
       >
         <form key={formKey} action={run} noValidate className="space-y-4 p-5 text-sm">
           <h2 id={titleId} className="font-heading text-lg font-semibold">
@@ -543,12 +576,13 @@ function FormDialogButton({
   );
 }
 
-function InputField({
+export function InputField({
   name,
   label,
   error,
   required,
   hideMark = false,
+  hint,
   ...input
 }: {
   name: string;
@@ -560,6 +594,10 @@ function InputField({
   hideMark?: boolean;
   maxLength?: number;
   autoFocus?: boolean;
+  type?: "text" | "date";
+  defaultValue?: string;
+  max?: string;
+  hint?: string;
 }) {
   const id = useId();
   return (
@@ -573,17 +611,25 @@ function InputField({
         name={name}
         autoComplete="off"
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={
+          [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") ||
+          undefined
+        }
         required={required}
         className={`${controlClass} ${input.inputMode ? "tabular-nums" : ""}`}
         {...input}
       />
+      {hint && (
+        <p id={`${id}-hint`} className="text-[13px] text-muted">
+          {hint}
+        </p>
+      )}
       <FieldError id={`${id}-error`} error={error} />
     </div>
   );
 }
 
-function TextAreaField({
+export function TextAreaField({
   name,
   label,
   error,

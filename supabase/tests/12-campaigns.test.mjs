@@ -380,12 +380,24 @@ test("Campaigns", async (tt) => {
   r = await as(S, `select public.close_campaign('${C1}', ${j({ results: "Good" })})`);
   await ok(
     "Closing needs the post-campaign review",
-    errCode(r, "22023") && /actual spend, actual leads, learnings/.test(r),
+    errCode(r, "22023") && /review: actual leads, learnings$/.test(r),
     r,
   );
+  // Since migration 28 the actual spend is the total of the recorded actual costs; a typed
+  // actual_spend is ignored.
+  const ADS = (
+    await q(
+      `select id from public.list_items where list_key='expense_categories' and name='Advertising and promotions'`,
+    )
+  )[0].id;
   r = await as(
     S,
-    `select public.close_campaign('${C1}', ${j({ actual_spend: 48250.5, actual_leads: 131, results: "131 leads", learnings: "Webinars on Tuesdays work" })})`,
+    `select public.add_campaign_expense('${C1}', ${j({ category_id: ADS, kind: "actual", amount: 48250.5, spent_on: "2027-02-20", description: "Google Ads" })})`,
+  );
+  await ok("Setup: an actual cost is recorded before closing", !String(r).startsWith("ERR"), r);
+  r = await as(
+    S,
+    `select public.close_campaign('${C1}', ${j({ actual_spend: 1, actual_leads: 131, results: "131 leads", learnings: "Webinars on Tuesdays work" })})`,
   );
   c = await get(S, C1);
   await ok(
@@ -445,7 +457,7 @@ test("Campaigns", async (tt) => {
   await ok(
     "Every campaign event is in the change history",
     r[0].a ===
-      "campaign.approved,campaign.cancelled,campaign.closed,campaign.created,campaign.rejected,campaign.submitted,campaign.updated",
+      "campaign.approved,campaign.cancelled,campaign.closed,campaign.created,campaign.expense_added,campaign.rejected,campaign.submitted,campaign.updated",
     r,
   );
   r = await q(`select count(*)::int n from public.audit_logs where action like 'campaign.%'
@@ -474,10 +486,10 @@ test("Campaigns", async (tt) => {
     `select list_key, count(*)::int n from public.list_campaign_options() group by list_key order by list_key`,
   );
   await ok(
-    "An Intern gets the active items of the six campaign lists only",
+    "An Intern gets the active items of the campaign lists only",
     Array.isArray(r) &&
       r.map((x) => x.list_key).join(",") ===
-        "brands,campaign_types,channels,currencies,industries,regions" &&
+        "brands,campaign_types,channels,currencies,expense_categories,industries,regions" &&
       r.find((x) => x.list_key === "channels").n === 20 &&
       r.find((x) => x.list_key === "campaign_types").n === 12,
     r,

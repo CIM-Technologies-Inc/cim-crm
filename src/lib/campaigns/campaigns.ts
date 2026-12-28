@@ -1,4 +1,4 @@
-// Campaigns (migrations 23 and 24): reads for the list, the campaign page and the form's
+// Campaigns (migrations 23, 24 and 28): reads for the list, the campaign page and the form's
 // choices. Every read goes through a database function that checks the caller's campaign
 // permissions and leaves out budgets they may not see; the pages check first as well.
 import "server-only";
@@ -38,6 +38,8 @@ export interface CampaignListRow {
   budget_visible: boolean;
   budget_amount: string | number | null;
   currency_code: string | null;
+  /** Committed + actual costs, not voided (migration 28); null without budget access. */
+  spend_used: string | number | null;
   updated_at: string;
   total_count: number;
 }
@@ -162,6 +164,8 @@ export interface CampaignDetail {
     learnings: string | null;
   } | null;
   cancel_reason: string | null;
+  /** Costs recorded against the budget (migration 28); null without budget access. */
+  spend: CampaignSpend | null;
   history: {
     from: CampaignStatus | null;
     to: CampaignStatus;
@@ -177,7 +181,31 @@ export interface CampaignDetail {
     cancel: boolean;
     set_budget: boolean;
     change_owner: boolean;
+    /** Record, mark paid and void costs: budget access and approved (migration 28). */
+    record_spend: boolean;
   };
+}
+
+export interface CampaignExpense {
+  id: string;
+  category: string;
+  kind: "committed" | "actual";
+  amount: number | string;
+  spent_on: string;
+  description: string;
+  recorded_by: string | null;
+  recorded_at: string;
+  paid_at: string | null;
+  voided_at: string | null;
+  voided_by: string | null;
+  void_reason: string | null;
+}
+
+export interface CampaignSpend {
+  committed: number | string;
+  actual: number | string;
+  /** Newest first, voided ones included (shown as voided). */
+  expenses: CampaignExpense[];
 }
 
 export type CampaignResult =
@@ -211,6 +239,7 @@ export interface CampaignOptions {
   channels: Choice[];
   industries: Choice[];
   regions: Choice[];
+  expenseCategories: Choice[];
 }
 
 const LIST_FIELD: Record<string, keyof CampaignOptions> = {
@@ -220,9 +249,10 @@ const LIST_FIELD: Record<string, keyof CampaignOptions> = {
   channels: "channels",
   industries: "industries",
   regions: "regions",
+  expense_categories: "expenseCategories",
 };
 
-/** Active items of the six lists a campaign uses (list_campaign_options, migration 24). */
+/** Active items of the lists a campaign uses (list_campaign_options, migrations 24, 28). */
 export async function fetchCampaignOptions(): Promise<CampaignOptions> {
   const options: CampaignOptions = {
     brands: [],
@@ -231,6 +261,7 @@ export async function fetchCampaignOptions(): Promise<CampaignOptions> {
     channels: [],
     industries: [],
     regions: [],
+    expenseCategories: [],
   };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("list_campaign_options");

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Scope | §1–§9: the base-system tables in the `public` schema (full detail), plus the parts of `auth.users` and `auth.sessions` CIM CRM relies on. §10: **DRAFT** future entities, purpose and key fields only. §11: Settings & Lists (built). §12: Role editing (built). §13: Campaigns (built). §14: Change History speed safeguards (built). §15: User position (built) |
-| Status | **v4 (2026-12-18). Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`). v4 adds §11 Settings & Lists (migration 19, built ahead of kickoff §4.2 by the product owner's decision, OD-45), the functions from migrations 14–19 (§8), the new change-history events (§7.1) and `auth.sessions` (§1). The v4 additions need the team's review. **v5 (2026-12-23)** adds §13 Campaigns (migrations 23, 24 and 26), the campaign change-history events (§7.1) and §14 the Change History speed safeguards (migration 25); they need the team's review. **v6 (2026-12-28)** adds the user's position (migration 27): the `profiles.position` column (§2), its functions (§8), events (§7.1) and §15; it needs the team's review |
+| Status | **v4 (2026-12-18). Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`). v4 adds §11 Settings & Lists (migration 19, built ahead of kickoff §4.2 by the product owner's decision, OD-45), the functions from migrations 14–19 (§8), the new change-history events (§7.1) and `auth.sessions` (§1). The v4 additions need the team's review. **v5 (2026-12-23)** adds §13 Campaigns (migrations 23, 24 and 26), the campaign change-history events (§7.1) and §14 the Change History speed safeguards (migration 25); they need the team's review. **v6 (2026-12-28)** adds the user's position (migration 27): the `profiles.position` column (§2), its functions (§8), events (§7.1) and §15; it needs the team's review. **v7 (2026-12-28)** adds spend against budget (migration 28): §13.7 `campaign_expenses`, the Expense categories list, the cost functions and events; it needs the team's review |
 | Database | Supabase PostgreSQL |
 | Conventions | snake_case table and column names (kickoff §5.1); UUID primary keys from `gen_random_uuid()`; all timestamps `timestamptz` in UTC, shown in Asia/Manila (company-standards §4); `created_at` / `updated_at` maintained by a shared `set_updated_at()` trigger |
 
@@ -161,6 +161,7 @@ Immutability: ERD D11. **Never stored:** passwords (temporary or own), tokens, r
 | `campaign.submitted` | user | A draft was sent for approval | `submit_campaign` | status from/to |
 | `campaign.approved` / `campaign.rejected` | user | The Director approved a waiting campaign, or rejected it back to draft with a reason. Also `campaign.approved` when a campaign is **approved on submission** (decision B, or a budget below the approval threshold), with that reason as the note | `decide_campaign` / `submit_campaign` | status from/to and the note or reason |
 | `campaign.closed` | user | An approved campaign was closed with its post-campaign review | `close_campaign` | status from/to. Actual spend is not written |
+| `campaign.expense_added` / `campaign.expense_paid` / `campaign.expense_voided` | user | A cost was recorded, a committed cost marked as paid, or a cost voided with a reason (migration 28) | `add_campaign_expense` / `mark_campaign_expense_paid` / `void_campaign_expense` | category name and kind (committed or actual); the reason when voided. **Never the amount or the description** |
 | `campaign.cancelled` | user | A campaign was cancelled with a reason | `cancel_campaign` | status from/to and the reason |
 
 Password events written by the trigger cannot be skipped. A user who changes their password directly through the Auth API, outside our pages, is still recorded and still has the flag cleared. Failed sign-ins are not copied into `audit_logs`; Supabase Auth keeps its own logs (OD-14).
@@ -465,7 +466,7 @@ Roles & Permissions became editable on 2026-12-21 (OD-2, ERD D20). No new tables
 
 ---
 
-## 13. Campaigns (built, migrations 23, 24 and 26)
+## 13. Campaigns (built, migrations 23, 24, 26 and 28)
 
 The first slice of M2 (tracker M2-1 to M2-3), built on 2026-12-22 from the Marketing requirements of 2026-12-21 and the product owner's decisions (OD-48; OD-33, OD-34 and OD-35 interim). **Clients have no direct access to the three tables:** RLS is on with no policies and no grants, and every read and write goes through the functions in §13.5, which check the caller's permissions and leave out budgets they may not see. Campaigns are never deleted: they end as closed or cancelled.
 
@@ -549,18 +550,52 @@ All `security definer`, `search_path = ''`, `EXECUTE` granted to `authenticated`
 | `update_campaign(p_campaign_id, p_fields, p_version, p_request_id)` | Saves the fields sent (unknown fields are refused); refused when `p_version` is not the campaign's current `updated_at` (changed by someone else). Leaves the budget alone when the caller cannot set it. Writes `campaign.updated` with the names of the fields that changed |
 | `submit_campaign(p_campaign_id, p_request_id)` | §13.4; returns `pending_approval` or `approved` |
 | `decide_campaign(p_campaign_id, p_approve, p_note, p_request_id)` | Requires `campaigns.approve`; approve or reject (§13.4) |
-| `close_campaign(p_campaign_id, p_review, p_request_id)` / `cancel_campaign(p_campaign_id, p_reason, p_request_id)` | §13.4 |
-| `list_campaigns(p_search, p_status, p_brand_id, p_owner_id, p_waiting_for_me, p_limit, p_offset)` | The Campaigns list: only the campaigns the caller may see; search by code or name; filters; "waiting for my approval"; page size 1–100. Returns `budget_visible` and leaves `budget_amount` empty where the caller may not see it |
-| `get_campaign(p_campaign_id)` | One campaign with the names of its brand, type, currency, owner and tags, its timeline, and what the caller may do with it (edit, submit, approve, close, set the budget) |
+| `close_campaign(p_campaign_id, p_review, p_request_id)` / `cancel_campaign(p_campaign_id, p_reason, p_request_id)` | §13.4. Since migration 28 the review's actual spend is the total of the recorded actual costs (§13.7); a typed `actual_spend` is ignored |
+| `list_campaigns(p_search, p_status, p_brand_id, p_owner_id, p_waiting_for_me, p_limit, p_offset)` | The Campaigns list: only the campaigns the caller may see; search by code or name; filters; "waiting for my approval"; page size 1–100. Returns `budget_visible` and leaves `budget_amount` empty where the caller may not see it. Since migration 28 also `spend_used` (committed + actual, not voided), empty without budget access |
+| `get_campaign(p_campaign_id)` | One campaign with the names of its brand, type, currency, owner and tags, its timeline, and what the caller may do with it (edit, submit, approve, close, set the budget). Since migration 28 also `spend` (committed and actual totals and every cost, voided ones included), only with budget access, and `can.record_spend` |
 | `list_campaign_owners()` | Requires `campaigns.update`: the people who can own a campaign |
-| `list_campaign_options()` (migration 24) | The active items of the six lists a campaign form uses (brands, campaign types, currencies, channels, industries, regions), for anyone who can see or create campaigns. The lists themselves stay readable only with `settings.view` |
+| `list_campaign_options()` (migrations 24, 28) | The active items of the lists a campaign uses (brands, campaign types, currencies, channels, industries, regions, and expense categories since migration 28), for anyone who can see or create campaigns. The lists themselves stay readable only with `settings.view` |
 | `private.campaign_visible`, `campaign_budget_visible`, `campaign_can_set_budget`, `campaign_can_edit`, `campaign_can_end`, `can_own_campaigns`, `campaign_for_change`, `record_campaign_status` and the field parsers | Not granted to clients. The rules in §13.4 |
 
 ### 13.6 Reference data
 
 - **Permissions:** the eight `campaigns.*` permissions and their starting grants: [permission-matrix.md](permission-matrix.md).
 - **Setting:** Campaign approval threshold (`campaigns.approval_threshold`, integer, default 0, 0 to 1,000,000,000; OD-48).
-- **Lists:** currencies PHP and USD (migration 23); the 12 campaign types (migration 26, §11 note).
+- **Lists:** currencies PHP and USD (migration 23); the 12 campaign types (migration 26, §11 note); the **Expense categories** list with the proposal's 8 examples (migration 28), to be confirmed with Finance (task M0-3).
+
+### 13.7 `campaign_expenses` (migration 28)
+
+One row per cost recorded against a campaign's budget (tracker M2-4). Never deleted: a mistake is voided with a reason. RLS on, no policies, no grants: read and written only through the functions below (ERD D25).
+
+| Column | Type | Null | Default | Rules |
+|---|---|---|---|---|
+| `id` | uuid | NN | `gen_random_uuid()` | **PK** |
+| `campaign_id` | uuid | NN | (none) | **FK →** `campaigns.id` `ON DELETE RESTRICT` |
+| `category_list` / `category_id` | text / uuid | NN | `'expense_categories'` | **FK →** `list_items (list_key, id)`: an item of the Expense categories list |
+| `kind` | text | NN | (none) | `committed` (agreed, not yet paid) or `actual` (paid or invoiced) |
+| `amount` | numeric(14,2) | NN | (none) | More than 0, up to 999,999,999,999.99. In the campaign's currency. **Never in the change history** |
+| `spent_on` | date | NN | (none) | The cost's date; the date paid once marked as paid |
+| `description` | text | NN | (none) | 1 to 200 characters, trimmed. Not in the change history |
+| `created_at` / `created_by` | timestamptz / uuid | NN | `now()` | Who recorded it |
+| `paid_at` / `paid_by` | timestamptz / uuid | null | (none) | Set when a committed cost is marked as paid (it is then `actual`) |
+| `voided_at` / `voided_by` / `void_reason` | timestamptz / uuid / text | null | (none) | All three or none; reason 1 to 1,000 characters |
+
+**Rules (product owner, 2026-12-28):**
+- **Who sees spend:** anyone who can see the campaign's budget (`campaign_budget_visible`). Others see no spend at all.
+- **Who records spend** (add, mark as paid, void): anyone who can set the campaign's budget (`campaign_can_set_budget`): the owner or creator with `campaigns.manage_own_budget`, or someone with `campaigns.update` and `campaigns.view_budgets`. No new permissions; Interns have none.
+- **When:** only while the campaign is **approved** (from approval until close or cancel).
+- **Totals:** committed and actual, voided costs left out. "Used" = committed + actual.
+- **90% alert:** at 90% of the budget used, "90% of budget used" shows on the campaign page and as a tag in the Campaigns list (approved campaigns, people with budget access); above 100%, "Over budget". **On screen only**: the application sends no email; notifications come with that module.
+- **Closing:** the review's actual spend is the total of the actual costs.
+- Recording a cost does not change the campaign's `updated_at`, so a Details form open at the same time stays valid.
+
+| Function | Purpose |
+|---|---|
+| `add_campaign_expense(p_campaign_id, p_fields, p_request_id)` | Adds a cost (`category_id`, `kind`, `amount`, `spent_on`, `description`); lists any missing fields; returns its id; `campaign.expense_added` |
+| `mark_campaign_expense_paid(p_expense_id, p_fields, p_request_id)` | A committed cost becomes actual: `spent_on` (date paid) required, `amount` optional (the amount paid); `campaign.expense_paid` |
+| `void_campaign_expense(p_expense_id, p_reason, p_request_id)` | Voids a cost with a reason; it stays listed and stops counting; `campaign.expense_voided` |
+| `private.campaign_spend(p_campaign_id)` | Committed and actual totals, voided costs left out. Not granted to clients |
+| `private.expense_for_change`, `private.write_expense_audit` | Not granted to clients. Load and check a cost for a change; write its change-history entry without amounts |
 
 ---
 

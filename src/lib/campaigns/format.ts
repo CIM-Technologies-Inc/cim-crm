@@ -40,6 +40,39 @@ export function formatMoney(amount: number | string | null, code?: string | null
   return code ? `${code} ${text}` : text;
 }
 
+// ---------------------------------------------------------------------------------------
+// Spend against budget (migration 28). "Used" is committed + actual: money already agreed
+// counts, so the warning comes before the invoices do.
+// ---------------------------------------------------------------------------------------
+
+/** The Marketing requirements' alert: spend reaches 90% of the budget. */
+export const SPEND_ALERT_AT = 0.9;
+
+export type SpendLevel = "ok" | "near" | "over";
+
+/** How much of the budget is used, or null when there is no budget to compare with. */
+export function spendLevel(
+  budget: number | string | null,
+  used: number | string | null,
+): SpendLevel | null {
+  if (budget === null || used === null) return null;
+  const b = Number(budget);
+  const u = Number(used);
+  if (b <= 0) return u > 0 ? "over" : null;
+  if (u > b) return "over";
+  return u >= b * SPEND_ALERT_AT ? "near" : "ok";
+}
+
+export const SPEND_LEVEL_LABEL: Record<Exclude<SpendLevel, "ok">, string> = {
+  near: "90% of budget used",
+  over: "Over budget",
+};
+
+/** Today's date in Manila as YYYY-MM-DD (the default date of a new cost). */
+export function todayInManila(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+}
+
 export function formatCount(value: number | null): string {
   return value === null ? "—" : COUNT.format(value);
 }

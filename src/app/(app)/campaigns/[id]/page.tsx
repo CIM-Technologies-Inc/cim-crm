@@ -6,6 +6,7 @@ import { CalendarDays, ChevronRight, Layers, Tag, Wallet, type LucideIcon } from
 import { CampaignActions } from "@/components/campaigns/campaign-actions";
 import { CampaignEditor } from "@/components/campaigns/campaign-editor";
 import { CampaignPageStateProvider } from "@/components/campaigns/campaign-page-state";
+import { CampaignSpend } from "@/components/campaigns/campaign-spend";
 import { CampaignTabs } from "@/components/campaigns/campaign-tabs";
 import { NoAccess } from "@/components/shell/no-access";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
@@ -24,11 +25,13 @@ import {
   type CampaignDetail,
 } from "@/lib/campaigns/campaigns";
 import {
+  SPEND_LEVEL_LABEL,
   STATUS_LABEL,
   STATUS_TONE,
   formatCount,
   formatDate,
   formatMoney,
+  spendLevel,
   type CampaignStatus,
 } from "@/lib/campaigns/format";
 
@@ -97,7 +100,7 @@ async function CampaignContent({ params }: { params: Props["params"] }) {
 
   const campaign = result.campaign;
   const [options, owners] = await Promise.all([
-    campaign.can.edit ? fetchCampaignOptions() : null,
+    campaign.can.edit || campaign.can.record_spend ? fetchCampaignOptions() : null,
     campaign.can.edit && campaign.can.change_owner ? fetchCampaignOwners() : [],
   ]);
   const historyHref = user.permissions.includes("audit_logs.view")
@@ -129,15 +132,38 @@ async function CampaignContent({ params }: { params: Props["params"] }) {
           <Facts campaign={campaign} />
           <Notices campaign={campaign} />
           <CampaignTabs
-            timelineCount={campaign.history.length}
-            details={
-              campaign.can.edit && options ? (
-                <CampaignEditor campaign={campaign} options={options} owners={owners} />
-              ) : (
-                <CampaignSummary campaign={campaign} />
-              )
-            }
-            timeline={<Timeline campaign={campaign} historyHref={historyHref} />}
+            tabs={[
+              {
+                key: "details",
+                label: "Details",
+                content:
+                  campaign.can.edit && options ? (
+                    <CampaignEditor campaign={campaign} options={options} owners={owners} />
+                  ) : (
+                    <CampaignSummary campaign={campaign} />
+                  ),
+              },
+              ...(campaign.spend
+                ? [
+                    {
+                      key: "spend",
+                      label: "Spend",
+                      content: (
+                        <CampaignSpend
+                          campaign={campaign}
+                          spend={campaign.spend}
+                          categories={options?.expenseCategories ?? []}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
+              {
+                key: "timeline",
+                label: `Timeline (${campaign.history.length})`,
+                content: <Timeline campaign={campaign} historyHref={historyHref} />,
+              },
+            ]}
           />
         </div>
       </PageBody>
@@ -177,14 +203,27 @@ function Facts({ campaign }: { campaign: CampaignDetail }) {
 }
 
 // ---------------------------------------------------------------------------------------
-// Notices: a rejection's reason and a cancellation's reason.
+// Notices: a rejection's reason, a cancellation's reason, and the spend alert (90% of the
+// budget, or over it) while the campaign runs. On screen only: the system sends no email.
 // ---------------------------------------------------------------------------------------
 function Notices({ campaign }: { campaign: CampaignDetail }) {
   const last = campaign.history[campaign.history.length - 1];
   const rejected =
     campaign.status === "draft" && last?.from === "pending_approval" && last.to === "draft";
+  const level =
+    campaign.status === "approved" && campaign.spend
+      ? spendLevel(
+          campaign.budget_amount,
+          Number(campaign.spend.committed) + Number(campaign.spend.actual),
+        )
+      : null;
   return (
     <>
+      {(level === "near" || level === "over") && (
+        <Notice tone={level === "over" ? "danger" : "warn"}>
+          <strong>{SPEND_LEVEL_LABEL[level]}.</strong> See the Spend tab for the costs.
+        </Notice>
+      )}
       {rejected && (
         <Notice tone="warn">
           <strong>Returned to draft</strong>
@@ -200,11 +239,15 @@ function Notices({ campaign }: { campaign: CampaignDetail }) {
   );
 }
 
-function Notice({ tone, children }: { tone?: "warn"; children: ReactNode }) {
+function Notice({ tone, children }: { tone?: "warn" | "danger"; children: ReactNode }) {
   return (
     <p
       className={`rounded-lg border-l-4 px-3 py-2 text-sm text-ink ${
-        tone === "warn" ? "border-status-warn bg-status-warn/10" : "border-line-strong bg-surface"
+        tone === "warn"
+          ? "border-status-warn bg-status-warn/10"
+          : tone === "danger"
+            ? "border-danger bg-danger-soft"
+            : "border-line-strong bg-surface"
       }`}
     >
       {children}

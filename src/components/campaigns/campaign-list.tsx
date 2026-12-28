@@ -26,6 +26,8 @@ import {
   STATUS_TONE,
   formatDate,
   formatMoney,
+  spendLevel,
+  SPEND_LEVEL_LABEL,
 } from "@/lib/campaigns/format";
 
 export function CampaignToolbar({
@@ -145,6 +147,7 @@ export function CampaignTable({ rows }: { rows: CampaignListRow[] }) {
               <p className="truncate font-semibold text-ink">{c.name}</p>
               <p className="flex flex-wrap items-center gap-x-3 text-[13px] text-ink/80">
                 <StatusDot tone={STATUS_TONE[c.status]}>{STATUS_LABEL[c.status]}</StatusDot>
+                <SpendTag row={c} />
                 {c.start_date && (
                   <span>
                     {formatDate(c.start_date)} – {formatDate(c.end_date)}
@@ -204,7 +207,12 @@ export function CampaignTable({ rows }: { rows: CampaignListRow[] }) {
                 {showBudget && (
                   <Td className="whitespace-nowrap text-right tabular-nums">
                     {c.budget_visible ? (
-                      formatMoney(c.budget_amount, c.currency_code)
+                      <>
+                        {formatMoney(c.budget_amount, c.currency_code)}
+                        <span className="block">
+                          <SpendTag row={c} />
+                        </span>
+                      </>
                     ) : (
                       <span className="text-muted">Hidden</span>
                     )}
@@ -216,6 +224,24 @@ export function CampaignTable({ rows }: { rows: CampaignListRow[] }) {
         </table>
       </ListScroll>
     </>
+  );
+}
+
+/** "90% of budget used" or "Over budget" while a campaign runs (migration 28). */
+function SpendTag({ row }: { row: CampaignListRow }) {
+  if (row.status !== "approved" || !row.budget_visible) return null;
+  const level = spendLevel(row.budget_amount, row.spend_used);
+  if (level !== "near" && level !== "over") return null;
+  return (
+    <span
+      className={`mt-0.5 inline-block whitespace-nowrap rounded-full border px-2 py-px text-xs font-medium text-ink ${
+        level === "over"
+          ? "border-danger/40 bg-danger-soft"
+          : "border-status-warn/50 bg-status-warn/10"
+      }`}
+    >
+      {SPEND_LEVEL_LABEL[level]}
+    </span>
   );
 }
 
