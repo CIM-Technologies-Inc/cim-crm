@@ -68,7 +68,7 @@ flowchart LR
 
 ### 3.2 Database and sign-in
 
-- **Schema changes** only through migration files in `supabase/migrations/` (19 so far), applied with the Supabase CLI after approval. Applied migrations are never edited; mistakes are fixed by a new migration ([migration-plan.md](../database/migration-plan.md)).
+- **Schema changes** only through migration files in `supabase/migrations/` (32 so far), applied with the Supabase CLI after approval. Applied migrations are never edited; mistakes are fixed by a new migration ([migration-plan.md](../database/migration-plan.md)).
 - **Tables:**
   - base system: `profiles`, `roles`, `permissions`, `role_permissions`, `user_roles`, `audit_logs`;
   - Settings & Lists: `settings`, `setting_versions`, `lists`, `list_items` ([erd.md](../database/erd.md)).
@@ -194,7 +194,7 @@ Work is delivered one milestone at a time; each ends with a review and sign-off 
 |---|---|---|---|---|
 | **M0** Planning and prototype | Process workshops, KPI definitions, Vtiger read-only check, ERD, data dictionary, business process document, architecture and delivery plan, prototype walkthrough | 1–2 | Dec 14, 2026 – Jan 8, 2027 | In progress: ERD in review; architecture drafted (this document); workshops and Vtiger check not started |
 | **M1** Foundation | Environments, database with backups and access control, roles and permissions, user management, settings and lists, change history, testing | 3 | Jan 11–22, 2027 | **Started early**: most of it is built on the test site; see 6.4 |
-| **M2** Campaigns and channels | Campaigns, approval by the Marketing Manager, budgets and expenses (90% alert), targets and channel results, planning, calendar and templates, channel lists and UTM link builder | 4 | Jan 25 – Feb 5 | Not started |
+| **M2** Campaigns and channels | Campaigns, approval by the Marketing Director (OD-48), budgets and expenses (90% alert), targets and channel results, planning, calendar and templates, channel lists and UTM link builder | 4 | Jan 25 – Feb 5 | Not started |
 | **M3** Form Studio | Form builder, multi-step and conditional forms, consent and privacy notice, branding and versions, publishing, spam protection, UTM capture, submission storage and email service | 5 | Feb 8–19 | Not started |
 | **M4** Leads | Inquiries with response deadlines, assignment, accounts and contacts, leads with history, duplicates and merge, stages, activities and tasks, **CSV import and export**, form performance, manual handoff to Sales, privacy tools, importing existing leads | 6 | Feb 22 – Mar 5 | Not started |
 | **M5** Scoring and attribution | Configurable lead scoring with reasons, priority bands, MQL/SAL/SQL rules, website tracking, first- and last-touch attribution | 7 | Mar 8–19 | Not started |

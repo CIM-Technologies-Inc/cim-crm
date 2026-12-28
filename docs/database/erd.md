@@ -66,9 +66,6 @@ erDiagram
     LIST_ITEMS ||--o{ CAMPAIGN_EXPENSES : "expense category"
     PROFILES ||--o{ CAMPAIGN_EXPENSES : "recorded by"
     CAMPAIGNS ||--o{ CAMPAIGN_CHANNEL_RESULTS : "results"
-    LIST_ITEMS ||--o{ LIST_ITEM_ALIASES : "other names"
-    LIST_ITEMS |o--o{ LIST_ITEMS : "merged into"
-    LIST_ITEMS ||--o{ LIST_ITEM_DISTINCT_PAIRS : "not the same as"
     LIST_ITEMS ||--o{ CAMPAIGN_CHANNEL_RESULTS : "channel"
     PROFILES |o--o{ CAMPAIGN_STATUS_CHANGES : "changed by"
 
@@ -197,20 +194,6 @@ erDiagram
         uuid created_by FK
         timestamptz updated_at
         uuid updated_by FK
-        boolean needs_review "added from a form, not reviewed"
-        uuid merged_into FK "same list; retired"
-    }
-
-    LIST_ITEM_ALIASES {
-        uuid id PK
-        uuid item_id FK
-        text alias "other name, kept from a merge"
-        text alias_key "unique in its list"
-    }
-
-    LIST_ITEM_DISTINCT_PAIRS {
-        uuid item_a PK,FK
-        uuid item_b PK,FK "a reviewer said: not the same"
     }
 
     CAMPAIGNS {

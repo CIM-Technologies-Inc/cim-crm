@@ -114,7 +114,7 @@ erDiagram
     lead_stages
 ```
 
-Lists are data. Items are retired, never deleted. A brand group could be a parent link on brand items or a link table; that is decided with Campaigns. `lead_stages` (candidate) is used by group 6.
+Lists are data. Items are retired, never deleted on screen (retired values nothing used were deleted once by a data patch, 2026-12-28). A brand group could be a parent link on brand items or a link table; that is decided with Campaigns. `lead_stages` (candidate) is used by group 6.
 
 ### 2.2 Planning
 
@@ -323,7 +323,7 @@ These are proposals for review, not decisions.
 | S5 | **Vtiger IDs are kept only in `external_record_links`**, never as columns on CIM CRM tables | Keeps Vtiger out of core tables (kickoff §2.1). One unique key per external record makes syncs idempotent (company-standards §7) |
 | S6 | **Opportunities stay in Vtiger.** CIM CRM keeps the reference in `external_record_links` and only the outcome fields it reads back, in `opportunity_outcomes` | Kickoff §5.2. The fields and any manual entry before the integration exists are open (Q1) |
 | S7 | Amounts are stored with their **currency**. PHP totals are calculated at report time | Proposal (budgets in PHP and USD) |
-| S8 | **Typed values** (brand, campaign type, channel, objective, owner) are stored in a `*_typed` column next to the list value. A filled `*_typed` column flags the record for the list to be updated | Proposal (lists with typed values) |
+| S8 | **Typed values** (brand, campaign type, channel, objective, owner) are stored in a `*_typed` column next to the list value. A filled `*_typed` column flags the record for the list to be updated. **On hold:** for brand, campaign type and channel the product owner decided against typed values (OD-57, 2026-12-28); objective and owner are not built | Proposal (lists with typed values) |
 | S9 | Lists, statuses, score factors, workflows and approval rules are **data**, deactivated rather than deleted | Kickoff §1: later decisions are absorbed through data and configuration |
 | S10 | Personal data sits mainly in `contacts` (and in `form_submissions` answers), so privacy requests have one main place to act | Kickoff §10 (RA 10173) |
 

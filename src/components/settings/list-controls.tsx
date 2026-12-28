@@ -92,7 +92,7 @@ export function ListItemsPanel({
 
       <div className="space-y-4 px-5 py-4">
         {canUpdate ? (
-          <AddItemForm list={list} />
+          <AddItemForm key={list.retiredCount} list={list} onDone={setStatus} />
         ) : (
           <ViewOnlyTag meaning="Your role can view lists but not change them." />
         )}
@@ -261,11 +261,43 @@ function ItemFields({
   );
 }
 
-function AddItemForm({ list }: { list: ListView }) {
+interface AddState extends ListActionState {
+  /** What was typed, kept on the form when adding fails. */
+  values?: { name: string; code: string };
+}
+
+/**
+ * Add an item. When adding fails, what was typed stays in the fields. When the name belongs
+ * to a retired item, it says so and offers to restore that item instead.
+ */
+// Keyed by the retired count: it starts again after a restore or retire, so an old message
+// does not stay.
+function AddItemForm({ list, onDone }: { list: ListView; onDone: (message: string) => void }) {
   const [state, formAction, pending] = useActionState(
-    (prev: ListActionState, formData: FormData) => createListItem(list.key, prev, formData),
+    async (prev: AddState, formData: FormData): Promise<AddState> => {
+      const result = await createListItem(list.key, prev, formData);
+      if (result.done) return result;
+      return {
+        ...result,
+        values: {
+          name: String(formData.get("name") ?? ""),
+          code: String(formData.get("code") ?? ""),
+        },
+      };
+    },
     {},
   );
+  const typed = state.values?.name.trim().toLowerCase() ?? "";
+  const retiredMatch = state.nameError
+    ? list.items.find((i) => i.status === "retired" && i.name.toLowerCase() === typed)
+    : undefined;
+  const shown: ListActionState = retiredMatch
+    ? {
+        ...state,
+        nameError: `${retiredMatch.name} is retired in this list. Restore it instead of adding it again.`,
+      }
+    : state;
+
   return (
     <form
       action={formAction}
@@ -275,7 +307,7 @@ function AddItemForm({ list }: { list: ListView }) {
       <RequiredLegend />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
-          <ItemFields state={state} />
+          <ItemFields state={shown} defaults={state.values} />
         </div>
         <div className="sm:pt-[26px]">
           <SubmitButton pending={pending} pendingText="Adding…" fullWidth={false}>
@@ -283,9 +315,32 @@ function AddItemForm({ list }: { list: ListView }) {
           </SubmitButton>
         </div>
       </div>
+      {retiredMatch && <RestoreRetired key={retiredMatch.id} item={retiredMatch} onDone={onDone} />}
       {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
       {state.done && <FormMessage tone="success">{state.done}</FormMessage>}
     </form>
+  );
+}
+
+/** "Restore Autodesk", offered by the add form when the name is a retired item's. */
+function RestoreRetired({ item, onDone }: { item: Item; onDone: (message: string) => void }) {
+  const [state, restore, pending] = useActionState(async () => {
+    const result = await setListItemRetired(item.id, false);
+    if (result.done) onDone(`${item.name} restored.`);
+    return result;
+  }, {});
+  return (
+    <div className="space-y-2">
+      <button
+        type="button"
+        onClick={() => startTransition(() => restore())}
+        disabled={pending}
+        className={`${small} disabled:cursor-wait`}
+      >
+        {pending ? "Restoring…" : `Restore ${item.name}`}
+      </button>
+      {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
+    </div>
   );
 }
 
