@@ -35,6 +35,9 @@ export function UsersTable({ rows, query }: { rows: UserListRow[]; query: UserLi
                   </p>
                 </div>
                 <p className="truncate text-[13px] text-muted">{u.email}</p>
+                {u.position && u.position !== u.role_name && (
+                  <p className="truncate text-[13px] text-ink/80">{u.position}</p>
+                )}
                 <p className="mt-1 flex flex-wrap items-center gap-x-3 text-[13px] text-ink/80">
                   <span>{u.role_name ?? "No role"}</span>
                   <Status user={u} />
@@ -47,11 +50,17 @@ export function UsersTable({ rows, query }: { rows: UserListRow[]; query: UserLi
 
       {/* Tablets and wider */}
       <ListScroll>
-        <table className="w-full min-w-[46rem] border-separate border-spacing-0 text-left text-sm">
+        <table className="w-full min-w-[54rem] border-separate border-spacing-0 text-left text-sm">
           <caption className="sr-only">Users</caption>
           <thead className="text-xs text-muted">
             <tr>
-              <SortHeader label="Name" sort="name" query={query} className="w-[36%]" />
+              <SortHeader label="Name" sort="name" query={query} className="w-[32%]" />
+              <th
+                scope="col"
+                className={`border-b border-line px-3 py-2.5 font-medium ${STICKY_HEAD}`}
+              >
+                Position
+              </th>
               <th
                 scope="col"
                 className={`border-b border-line px-3 py-2.5 font-medium ${STICKY_HEAD}`}
@@ -84,6 +93,9 @@ export function UsersTable({ rows, query }: { rows: UserListRow[]; query: UserLi
                       <p className="truncate text-[13px] text-muted">{u.email}</p>
                     </div>
                   </div>
+                </td>
+                <td className="border-b border-line-soft px-3 py-2.5 text-ink">
+                  {u.position ?? "—"}
                 </td>
                 <td className="border-b border-line-soft px-3 py-2.5 text-ink">
                   {u.role_name ?? "No role"}

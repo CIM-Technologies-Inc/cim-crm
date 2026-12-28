@@ -5,7 +5,7 @@ import { ContentLoading } from "@/components/shell/content-loading";
 import { NoAccess } from "@/components/shell/no-access";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { can } from "@/lib/authorization/server";
-import { fetchRoleOptions } from "@/lib/users/list";
+import { fetchPositionSuggestions, fetchRoleOptions } from "@/lib/users/list";
 
 import { CreateUser } from "./create-user-form";
 
@@ -28,10 +28,13 @@ export default function NewUserPage() {
 
 async function Content() {
   if (!(await can("users.create"))) return <NoAccess />;
-  const roles = await fetchRoleOptions({ activeOnly: true });
+  const [roles, positions] = await Promise.all([
+    fetchRoleOptions({ activeOnly: true }),
+    fetchPositionSuggestions(),
+  ]);
   return (
     <div className="max-w-xl">
-      <CreateUser roles={roles} />
+      <CreateUser roles={roles} positions={positions} />
     </div>
   );
 }

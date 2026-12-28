@@ -11,6 +11,7 @@ import {
   reactivateUser,
   resetTemporaryPassword,
   updateDisplayName,
+  updatePosition,
   type ResetPasswordState,
   type UserActionState,
 } from "@/app/(app)/admin/users/[id]/actions";
@@ -19,7 +20,7 @@ import { buttonClass } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Select } from "@/components/ui/select";
 import { TemporaryPasswordPanel } from "@/components/users/temporary-password-panel";
-import { DISPLAY_NAME_MAX } from "@/lib/users/validation";
+import { DISPLAY_NAME_MAX, POSITION_MAX } from "@/lib/users/validation";
 
 const small = `${buttonClass.secondary} h-9 sm:h-8 px-3 text-[13px]`;
 
@@ -36,23 +37,36 @@ function Unavailable({ children }: { children: string }) {
 }
 
 // ---------------------------------------------------------------------------------------
-// Display name: edited in place, no confirmation (low impact, shown in Recent activity).
+// Display name and position: edited in place, no confirmation (low impact, shown in Recent
+// activity).
 // ---------------------------------------------------------------------------------------
-export function DisplayNameEditor({
-  userId,
-  name,
+function InlineTextEditor({
+  id,
+  label,
+  value,
   canEdit,
+  maxLength,
+  required = false,
+  hint,
+  suggestions,
+  save,
 }: {
-  userId: string;
-  name: string;
+  id: string;
+  label: string;
+  value: string;
   canEdit: boolean;
+  maxLength: number;
+  required?: boolean;
+  hint?: string;
+  suggestions?: readonly string[];
+  save: (prev: UserActionState, formData: FormData) => Promise<UserActionState>;
 }) {
   const [editing, setEditing] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
   const [state, formAction, pending] = useActionState(
     async (prev: UserActionState, formData: FormData) => {
-      const result = await updateDisplayName(userId, prev, formData);
+      const result = await save(prev, formData);
       if (result.done) setEditing(false);
       return result;
     },
@@ -69,14 +83,14 @@ export function DisplayNameEditor({
     return (
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span>{name}</span>
+          <span>{value || "Not set"}</span>
           {canEdit && (
             <button
               ref={editButton}
               type="button"
               onClick={() => setEditing(true)}
               className={small}
-              aria-label={`Edit display name, ${name}`}
+              aria-label={`Edit ${label.toLowerCase()}, ${value || "not set"}`}
             >
               Edit
             </button>
@@ -87,20 +101,30 @@ export function DisplayNameEditor({
     );
   }
 
+  const listId = suggestions?.length ? `${id}-suggestions` : undefined;
   return (
     <form action={formAction} className="max-w-sm space-y-3">
       <TextField
-        id="displayName"
-        name="displayName"
-        label="Display name"
-        defaultValue={name}
-        maxLength={DISPLAY_NAME_MAX}
-        required
+        id={id}
+        name={id}
+        label={label}
+        hint={hint}
+        defaultValue={value}
+        maxLength={maxLength}
+        required={required}
         hideRequiredMark
         autoFocus
         autoComplete="off"
+        list={listId}
         error={state.fieldError}
       />
+      {listId && (
+        <datalist id={listId}>
+          {suggestions?.map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
+      )}
       {state.error && <Outcome state={state} />}
       <div className="flex flex-wrap gap-2">
         <SubmitButton pending={pending} pendingText="Saving…" fullWidth={false}>
@@ -119,6 +143,63 @@ export function DisplayNameEditor({
   );
 }
 
+export function DisplayNameEditor({
+  userId,
+  name,
+  canEdit,
+}: {
+  userId: string;
+  name: string;
+  canEdit: boolean;
+}) {
+  return (
+    <InlineTextEditor
+      id="displayName"
+      label="Display name"
+      value={name}
+      canEdit={canEdit}
+      maxLength={DISPLAY_NAME_MAX}
+      required
+      save={(prev, formData) => updateDisplayName(userId, prev, formData)}
+    />
+  );
+}
+
+/**
+ * Position (migration 27): the job title, information only. It shows the role's name until
+ * typed by hand; emptying it goes back to the role's name.
+ */
+export function PositionEditor({
+  userId,
+  position,
+  roleName,
+  canEdit,
+  suggestions,
+}: {
+  userId: string;
+  position: string | null;
+  roleName: string | null;
+  canEdit: boolean;
+  suggestions: readonly string[];
+}) {
+  return (
+    <InlineTextEditor
+      id="position"
+      label="Position"
+      value={position ?? ""}
+      canEdit={canEdit}
+      maxLength={POSITION_MAX}
+      hint={
+        roleName
+          ? `Their job title. Leave it empty to use the role's name (${roleName}), which then changes with the role.`
+          : "Their job title."
+      }
+      suggestions={suggestions}
+      save={(prev, formData) => updatePosition(userId, prev, formData)}
+    />
+  );
+}
+
 // ---------------------------------------------------------------------------------------
 // Role: choose the new role in a dialog that also confirms the change.
 // ---------------------------------------------------------------------------------------
@@ -127,6 +208,7 @@ export function RoleChanger({
   userName,
   currentRoleId,
   currentRoleName,
+  positionFollowsRole,
   roles,
   unavailable,
 }: {
@@ -134,6 +216,8 @@ export function RoleChanger({
   userName: string;
   currentRoleId: string | null;
   currentRoleName: string | null;
+  /** True while the position is the role's name: it changes with the role. */
+  positionFollowsRole: boolean;
   /** Active roles the user can be given. */
   roles: { id: string; name: string }[];
   /** Set when the change is not possible: the reason shown instead of the button. */
@@ -225,6 +309,9 @@ export function RoleChanger({
             ? `${userName} changes from ${currentRoleName ?? "no role"} to ${chosen.name}. Their access changes on their next page.`
             : "Their access changes on their next page."}
         </p>
+        {chosen && positionFollowsRole && (
+          <p className="text-muted">Their position changes to {chosen.name} too.</p>
+        )}
         {state.error && open && <FormMessage tone="error">{state.error}</FormMessage>}
       </ConfirmDialog>
     </div>

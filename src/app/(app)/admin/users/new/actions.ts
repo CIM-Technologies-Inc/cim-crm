@@ -14,7 +14,7 @@ import { generateTemporaryPassword } from "@/lib/users/temporary-password";
 import { newUserErrors, readNewUser, type NewUserFieldErrors } from "@/lib/users/validation";
 
 export interface CreateUserState {
-  values?: { email: string; displayName: string; roleId: string };
+  values?: { email: string; displayName: string; roleId: string; position: string };
   fieldErrors?: NewUserFieldErrors;
   error?: string;
   created?: { email: string; displayName: string; roleName: string; temporaryPassword: string };
@@ -59,6 +59,8 @@ export async function createUser(
         actor_id: actorId,
         display_name: values.displayName,
         role_id: values.roleId,
+        // Empty: the position follows the role (migration 27).
+        ...(values.position ? { position: values.position } : {}),
         request_id: randomUUID(),
       },
     },

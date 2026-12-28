@@ -14,6 +14,7 @@ import { ViewOnlyTag } from "@/components/ui/view-only-tag";
 import {
   DisplayNameEditor,
   PasswordReset,
+  PositionEditor,
   RoleChanger,
   StatusControl,
 } from "@/components/users/user-actions";
@@ -26,7 +27,7 @@ import {
   type HistoryKind,
   type UserDetail,
 } from "@/lib/users/detail";
-import { fetchRoleOptions, type RoleOption } from "@/lib/users/list";
+import { fetchPositionSuggestions, fetchRoleOptions, type RoleOption } from "@/lib/users/list";
 
 export const metadata: Metadata = { title: "User" };
 
@@ -109,6 +110,7 @@ async function UserContent({
     canUpdate,
     canAssign,
     roles: canAssign ? await fetchRoleOptions({ activeOnly: true }) : [],
+    positions: canUpdate ? await fetchPositionSuggestions() : [],
     roleUnavailable: self
       ? "You can't change your own role."
       : deactivated
@@ -158,6 +160,7 @@ interface Controls {
   canUpdate: boolean;
   canAssign: boolean;
   roles: RoleOption[];
+  positions: string[];
   roleUnavailable?: string;
   passwordUnavailable?: string;
 }
@@ -189,12 +192,22 @@ function Profile({ user, controls }: { user: UserDetail; controls: Controls }) {
               userName={user.display_name}
               currentRoleId={user.role_id}
               currentRoleName={user.role_name}
+              positionFollowsRole={user.position_follows_role}
               roles={controls.roles}
               unavailable={controls.roleUnavailable}
             />
           ) : (
             (user.role_name ?? "No role")
           )}
+        </Row>
+        <Row label="Position">
+          <PositionEditor
+            userId={user.id}
+            position={user.position}
+            roleName={user.role_name}
+            canEdit={controls.canUpdate}
+            suggestions={controls.positions}
+          />
         </Row>
         <Row label="Password">
           <div className="space-y-2">

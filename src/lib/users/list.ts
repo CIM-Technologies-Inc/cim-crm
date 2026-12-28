@@ -30,6 +30,8 @@ export interface UserListRow {
   must_change_password: boolean;
   role_id: string | null;
   role_name: string | null;
+  /** The typed position, or the role's name while it follows the role (migration 27). */
+  position: string | null;
   last_sign_in_at: string | null;
   created_at: string;
   total_count: number;
@@ -98,6 +100,20 @@ export async function fetchUserList(query: UserListQuery): Promise<UserListResul
   }
   const rows = (data ?? []) as UserListRow[];
   return { ok: true, rows, total: rows.length ? Number(rows[0].total_count) : 0 };
+}
+
+/**
+ * Suggestions for the Position field: positions already typed and the active role names
+ * (list_position_suggestions, migration 27; needs users.create or users.update).
+ */
+export async function fetchPositionSuggestions(): Promise<string[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("list_position_suggestions");
+  if (error) {
+    console.error("list_position_suggestions failed:", error.code);
+    return [];
+  }
+  return ((data ?? []) as { position: string }[]).map((r) => r.position);
 }
 
 /**

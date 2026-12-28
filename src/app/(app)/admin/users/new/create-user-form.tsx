@@ -16,6 +16,7 @@ import { TemporaryPasswordPanel } from "@/components/users/temporary-password-pa
 import { buttonClass } from "@/components/ui/button";
 import {
   DISPLAY_NAME_MAX,
+  POSITION_MAX,
   newUserErrors,
   readNewUser,
   type NewUserFieldErrors,
@@ -23,23 +24,37 @@ import {
 
 import { createUser, type CreateUserState } from "./actions";
 
-const FIELD_ORDER = ["email", "displayName", "roleId"] as const;
+const FIELD_ORDER = ["email", "displayName", "roleId", "position"] as const;
 
-export function CreateUser({ roles }: { roles: readonly { id: string; name: string }[] }) {
+type Roles = readonly { id: string; name: string }[];
+
+export function CreateUser({ roles, positions }: { roles: Roles; positions: readonly string[] }) {
   // A new key starts a fresh form (and forgets the last password) for "Create another user".
   const [round, setRound] = useState(0);
-  return <CreateUserForm key={round} roles={roles} onAnother={() => setRound((r) => r + 1)} />;
+  return (
+    <CreateUserForm
+      key={round}
+      roles={roles}
+      positions={positions}
+      onAnother={() => setRound((r) => r + 1)}
+    />
+  );
 }
 
 function CreateUserForm({
   roles,
+  positions,
   onAnother,
 }: {
-  roles: readonly { id: string; name: string }[];
+  roles: Roles;
+  positions: readonly string[];
   onAnother: () => void;
 }) {
   const [state, formAction, pending] = useActionState<CreateUserState, FormData>(createUser, {});
   const [clientErrors, setClientErrors] = useState<NewUserFieldErrors>();
+  // The position starts as the chosen role's name; once typed by hand, a new role leaves it.
+  const [position, setPosition] = useState(state.values?.position ?? "");
+  const [positionTyped, setPositionTyped] = useState(false);
 
   if (state.created) return <Created created={state.created} onAnother={onAnother} />;
 
@@ -93,7 +108,32 @@ function CreateUserForm({
         options={roles.map((r) => ({ value: r.id, label: r.name }))}
         defaultValue={state.values?.roleId}
         error={fieldErrors?.roleId}
+        onChange={(e) => {
+          const role = roles.find((r) => r.id === e.target.value);
+          if (role && !positionTyped) setPosition(role.name);
+        }}
       />
+      <TextField
+        id="position"
+        name="position"
+        label="Position"
+        hint="Their job title. It starts as the role's name; change it if it's different."
+        autoComplete="off"
+        maxLength={POSITION_MAX}
+        list="position-suggestions"
+        value={position}
+        onChange={(e) => {
+          setPosition(e.target.value);
+          // Emptied: back to following the role.
+          setPositionTyped(e.target.value.trim() !== "");
+        }}
+        error={fieldErrors?.position}
+      />
+      <datalist id="position-suggestions">
+        {positions.map((p) => (
+          <option key={p} value={p} />
+        ))}
+      </datalist>
       <FormMessage tone="notice">
         A temporary password is generated when you create the user. You will see it once.
       </FormMessage>

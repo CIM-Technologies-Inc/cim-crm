@@ -4,11 +4,14 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const DISPLAY_NAME_MAX = 100;
+export const POSITION_MAX = 100;
 
 export interface NewUserInput {
   email: string;
   displayName: string;
   roleId: string;
+  /** Optional: empty means the position follows the role. */
+  position: string;
 }
 
 export type NewUserFieldErrors = Partial<Record<keyof NewUserInput, string>>;
@@ -21,6 +24,7 @@ export function readNewUser(form: FormData): NewUserInput {
       .toLowerCase(),
     displayName: String(form.get("displayName") ?? "").trim(),
     roleId: String(form.get("roleId") ?? "").trim(),
+    position: String(form.get("position") ?? "").trim(),
   };
 }
 
@@ -36,5 +40,8 @@ export function newUserErrors(input: NewUserInput): NewUserFieldErrors {
   }
   if (!input.roleId) errors.roleId = "Choose a role.";
   else if (!UUID.test(input.roleId)) errors.roleId = "Choose a role from the list.";
+  if (input.position.length > POSITION_MAX) {
+    errors.position = `Use ${POSITION_MAX} characters or fewer.`;
+  }
   return errors;
 }

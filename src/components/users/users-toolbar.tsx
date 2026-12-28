@@ -35,7 +35,7 @@ export function UsersToolbar({ query, roles }: { query: UserListQuery; roles: Ro
           type="search"
           defaultValue={query.search}
           maxLength={100}
-          placeholder="Search name or email"
+          placeholder="Search name, email or position"
           className={`${controlClass} pl-9`}
         />
       </div>

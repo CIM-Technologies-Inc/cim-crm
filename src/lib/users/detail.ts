@@ -42,6 +42,9 @@ export interface UserDetail {
   password_changed_at: string | null;
   role_id: string | null;
   role_name: string | null;
+  /** The typed position, or the role's name while it follows the role (migration 27). */
+  position: string | null;
+  position_follows_role: boolean;
   last_sign_in_at: string | null;
   created_at: string;
   created_by_name: string | null;

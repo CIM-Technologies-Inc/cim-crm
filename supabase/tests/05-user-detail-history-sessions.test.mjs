@@ -104,7 +104,7 @@ test("User page, change history search and session state", async (tt) => {
     "Only the listed columns are returned",
     b &&
       Object.keys(b).sort().join(",") ===
-        "created_at,created_by_name,deactivated_at,deactivated_by_name,display_name,email,id,last_sign_in_at,must_change_password,password_changed_at,role_id,role_name,status,temp_password_set_at",
+        "created_at,created_by_name,deactivated_at,deactivated_by_name,display_name,email,id,last_sign_in_at,must_change_password,password_changed_at,position,position_follows_role,role_id,role_name,status,temp_password_set_at",
     b && Object.keys(b).join(","),
   );
   r = await detail(A, D);
@@ -156,7 +156,8 @@ test("User page, change history search and session state", async (tt) => {
   );
   await ok(
     "Role change detail uses role names",
-    Array.isArray(r) && r[1].detail === "Marketing Specialist → Marketing Manager",
+    Array.isArray(r) &&
+      r[1].detail === "Marketing Specialist → Marketing Manager; position moves with the role",
     JSON.stringify(r[1]),
   );
   await ok(
@@ -327,7 +328,7 @@ test("User page, change history search and session state", async (tt) => {
     "One event, with readable detail",
     Array.isArray(r) &&
       r.length === 1 &&
-      r[0].detail === "Marketing Specialist → Marketing Manager" &&
+      r[0].detail === "Marketing Specialist → Marketing Manager; position moves with the role" &&
       r[0].about_name === "Bea Santos" &&
       r[0].about_id === B &&
       r[0].actor_name === "Ana Admin",
@@ -383,7 +384,7 @@ test("User page, change history search and session state", async (tt) => {
     "list_user_history still gives the same detail through audit_detail",
     Array.isArray(r) &&
       r.find((x) => x.action === "user.role_changed")?.detail ===
-        "Marketing Specialist → Marketing Manager",
+        "Marketing Specialist → Marketing Manager; position moves with the role",
     JSON.stringify(r),
   );
   r = await as("authenticated", A, `select private.audit_detail('user.role_changed', '{}'::jsonb)`);

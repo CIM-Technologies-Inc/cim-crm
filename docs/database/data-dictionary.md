@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Scope | §1–§9: the base-system tables in the `public` schema (full detail), plus the parts of `auth.users` and `auth.sessions` CIM CRM relies on. §10: **DRAFT** future entities, purpose and key fields only. §11: Settings & Lists (built). §12: Role editing (built). §13: Campaigns (built). §14: Change History speed safeguards (built) |
-| Status | **v4 (2026-12-18). Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`). v4 adds §11 Settings & Lists (migration 19, built ahead of kickoff §4.2 by the product owner's decision, OD-45), the functions from migrations 14–19 (§8), the new change-history events (§7.1) and `auth.sessions` (§1). The v4 additions need the team's review. **v5 (2026-12-23)** adds §13 Campaigns (migrations 23, 24 and 26), the campaign change-history events (§7.1) and §14 the Change History speed safeguards (migration 25); they need the team's review |
+| Scope | §1–§9: the base-system tables in the `public` schema (full detail), plus the parts of `auth.users` and `auth.sessions` CIM CRM relies on. §10: **DRAFT** future entities, purpose and key fields only. §11: Settings & Lists (built). §12: Role editing (built). §13: Campaigns (built). §14: Change History speed safeguards (built). §15: User position (built) |
+| Status | **v4 (2026-12-18). Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`). v4 adds §11 Settings & Lists (migration 19, built ahead of kickoff §4.2 by the product owner's decision, OD-45), the functions from migrations 14–19 (§8), the new change-history events (§7.1) and `auth.sessions` (§1). The v4 additions need the team's review. **v5 (2026-12-23)** adds §13 Campaigns (migrations 23, 24 and 26), the campaign change-history events (§7.1) and §14 the Change History speed safeguards (migration 25); they need the team's review. **v6 (2026-12-28)** adds the user's position (migration 27): the `profiles.position` column (§2), its functions (§8), events (§7.1) and §15; it needs the team's review |
 | Database | Supabase PostgreSQL |
 | Conventions | snake_case table and column names (kickoff §5.1); UUID primary keys from `gen_random_uuid()`; all timestamps `timestamptz` in UTC, shown in Asia/Manila (company-standards §4); `created_at` / `updated_at` maintained by a shared `set_updated_at()` trigger |
 
@@ -20,7 +20,7 @@ CIM CRM never writes these columns with SQL. It changes them through the Supabas
 | `id` | Identity; equals `profiles.id` |
 | `email` | Sign-in email; copied to `profiles.email` by trigger. Created with the email already confirmed |
 | `encrypted_password` | **Never read or copied.** The update trigger only checks whether it changed (`IS DISTINCT FROM`), to maintain `must_change_password` |
-| `raw_app_meta_data -> 'crm_provisioning'` | `{actor_id, display_name, role_id, request_id}` set by the server's `createUser` call. Read **once**, by the before-update trigger that sets the account up (ERD D6), then removed. Users cannot write `app_metadata` |
+| `raw_app_meta_data -> 'crm_provisioning'` | `{actor_id, display_name, role_id, position?, request_id}` set by the server's `createUser` call. Read **once**, by the before-update trigger that sets the account up (ERD D6), then removed. Users cannot write `app_metadata` |
 | `last_sign_in_at` | Optional "last sign-in" column in User Management, read by a server-side function only |
 | `banned_until` | Set through the Admin API on deactivation (cleared on reactivation), so Auth itself refuses sign-in and token refresh |
 
@@ -37,6 +37,7 @@ The application profile, one per Auth user (kickoff §5.1). Kept to the minimum 
 | `id` | uuid | NN | (none) | **PK**. **FK →** `auth.users.id` `ON DELETE RESTRICT` |
 | `email` | text | NN | (none) | **UK**. `CHECK (email = lower(email))`, `CHECK (char_length(email) <= 254)` |
 | `display_name` | text | NN | (none) | `CHECK (char_length(btrim(display_name)) BETWEEN 1 AND 100)`. Limit is *proposed* |
+| `position` | text | null | (none) | Job title in the office, typed by hand (migration 27, §15). **NULL = follows the current role's name.** `CHECK (position IS NULL OR char_length(btrim(position)) BETWEEN 1 AND 100)`. Limit is *proposed*. Information only: never grants access |
 | `status` | text | NN | `'active'` | `CHECK (status IN ('active','deactivated'))` (kickoff §7.5) |
 | `must_change_password` | boolean | NN | `true` | True while the user still has a temporary password. Changed **only** by the `auth.users` update trigger (ERD D8). No client can update it |
 | `password_changed_at` | timestamptz | null | (none) | Last time the user set their **own** password (forced change or forgot-password flow). Not changed by an Administrator's temporary-password reset |
@@ -136,12 +137,13 @@ Immutability: ERD D11. **Never stored:** passwords (temporary or own), tokens, r
 
 | `action` | Actor | Recorded when | Written by | `changes` / `metadata` |
 |---|---|---|---|---|
-| `user.created` | user | Administrator created the account | `auth.users` provisioning trigger (atomic with creation) | role, display name, status. **No password** |
+| `user.created` | user | Administrator created the account | `auth.users` provisioning trigger (atomic with creation) | role, display name, position (the typed one or the role's name, migration 27), status. **No password** |
 | `user.temporary_password_reset` | user | Administrator set a new temporary password | `auth.users` update trigger | `must_change_password` false → true |
 | `user.password_changed` | user | User set their own password: the first change from a temporary password **or** a forgot-password reset | `auth.users` update trigger | `metadata.was_temporary` (true = "first password change completed") |
 | `user.profile_updated` | user | Display name changed | RPC | display name from/to |
+| `user.position_changed` | user | Position typed, changed or emptied (migration 27) | RPC | position from/to (as shown, so the role's name when it follows the role); `metadata.follows_role` |
 | `user.deactivated` / `user.reactivated` | user | Account deactivated / reactivated | RPC | status |
-| `user.role_changed` | user | Role changed | RPC | role key from/to |
+| `user.role_changed` | user | Role changed | RPC | role key from/to; plus position from/to (role names) when the position follows the role (migration 27) |
 | `user.email_changed` | system | Auth email changed (OD-15) | `auth.users` update trigger | **no email values**, only the fact |
 | `auth.signed_in` / `auth.signed_out` | user | Sign-in / sign-out | server action → `log_audit_event()` | (none) |
 | `auth.session_expired` | user | Idle timeout reached and detected by the server, recorded with the user's own session just before it is ended | proxy → `log_audit_event()` | (none) |
@@ -177,9 +179,11 @@ Password events written by the trigger cannot be skipped. A user who changes the
 | `temporary_password_expired(p_user uuid)` | definer, stable, **not granted to clients** | True when the user still has a temporary password and it is older than the lifetime. Used by the hook and `my_account_state()` |
 | `my_account_state()` | definer, stable | The caller's own `status`, `must_change_password`, temporary-password-expired flag, `session_superseded` and `session_ended` (migrations 15, 18; ERD D19) and `idle_timeout_hours` (the Idle sign-out setting, migration 19). Used by the proxy on every request to route to "Set your password" or end the session. Works without `current_user_can_act()`, like reading one's own profile |
 | `custom_access_token_hook(event jsonb)` | definer, **granted to `supabase_auth_admin` only** | Supabase Auth hook (ERD D16). Returns an error, so no session is issued, when: the account has **no profile**; the profile is **deactivated** (in addition to the Auth ban); or the temporary password has **expired** and `authentication_method` is `password` or `token_refresh`. Allows `recovery`. Since migration 15 it also refuses to refresh a session that started before the current temporary password (ERD D19). Writes nothing. Turned on in the dashboard (Authentication › Hooks) for the test and live projects (deployment checklist) |
-| `assign_user_role(user_id, role_id, request_id)` | definer | `roles.assign`; no self-change; active target role; last-administrator rule; revoke + insert; audit |
+| `assign_user_role(user_id, role_id, request_id)` | definer | `roles.assign`; no self-change; active target role; last-administrator rule; revoke + insert; audit. Since migration 27: a position that follows the role moves with it (recorded in the same entry); a typed position equal to the new role's name goes back to following the role |
 | `deactivate_user(…)` / `reactivate_user(…)` | definer | `users.deactivate`; no self-deactivation (OD-16); last-administrator rule; audit |
 | `update_user_profile(user_id, display_name, request_id)` | definer | `users.update`; audit |
+| `update_user_position(user_id, position, request_id)` | definer, `authenticated` only (migration 27) | `users.update`. Trims; empty or the current role's name (any capitals) stores NULL (follows the role); max 100 characters (`23514`). No entry when nothing visible changes; otherwise `user.position_changed` |
+| `list_position_suggestions()` | definer, stable, `authenticated` only (migration 27) | `users.create` or `users.update`. Typed positions in use plus active role names, once each, A to Z, at most 200. For the Position field's suggestions |
 | `begin_temporary_password_reset(user_id, request_id)` / `cancel_temporary_password_reset(user_id)` | definer | `users.update` (OD-25); target active; not self (OD-26); set / clear the pending marker |
 | `log_audit_event(p_action, p_request_id)` | definer, **granted to `authenticated` only** | The only client-reachable path into `audit_logs`. A signed-in user records one of four events about **themselves**: `auth.signed_in`, `auth.signed_out`, `auth.session_expired`, `auth.password_reset_completed`. No summary, changes or metadata are accepted from the client |
 | `private.write_audit(…)` | invoker, **not granted to clients** | Internal writer for `audit_logs`, used by triggers and admin RPCs |
@@ -188,11 +192,11 @@ Password events written by the trigger cannot be skipped. A user who changes the
 | `private.handle_auth_user_provisioning()` | trigger, `auth.users` **before update**, only when `crm_provisioning` is present | ERD D6/D7 (migration 12): refuse if the account already has a profile; validate the provisioning data (`role_id` or `role_key`; actor holds `users.create`, or bootstrap while `profiles` is empty with a role that grants `roles.assign`; role active); **remove `crm_provisioning` from `app_metadata`** so it never appears in tokens; create the profile (`temp_password_set_at = now()`), the role assignment and the `user.created` audit row |
 | `private.require_auth_user_profile()` | **deferred constraint** trigger, `auth.users` after insert, runs at commit | ERD D6/D7: refuse the whole creation if the new account has no profile by commit (public sign-up, invites, social sign-in) |
 | `public.password_reset_allowed(p_email text)` | definer, stable, **`service_role` only** (migration 13) | Kickoff §7.3: true only when an **active** account has this email. The Forgot password Server Function asks first and calls Supabase Auth only on true, so unknown and deactivated accounts get no email. Returns yes/no only; not callable from browsers (it would reveal which emails have accounts) |
-| `list_users(p_search, p_role_id, p_status, p_sort, p_desc, p_limit, p_offset)` | definer, stable, `authenticated` only (migration 14) | Kickoff §7.4 Users list. Requires `users.view` (checked inside). Search name/email (plain "contains"; `%` and `_` matched literally; max 100 characters), filter by role and status, sort by `name`, `email`, `last_sign_in` or `created`, page size 1-100. Returns the profile fields shown in the list, the current role, `total_count`, and **only `last_sign_in_at` from `auth.users`**. Writes nothing |
-| `get_user_detail(p_user_id)` | definer, stable, `authenticated` only (migration 15) | User page. Requires `users.view`. One user's profile, current role, who created or deactivated them, and **only `last_sign_in_at` from `auth.users`** |
+| `list_users(p_search, p_role_id, p_status, p_sort, p_desc, p_limit, p_offset)` | definer, stable, `authenticated` only (migration 14) | Kickoff §7.4 Users list. Requires `users.view` (checked inside). Search name/email (plain "contains"; `%` and `_` matched literally; max 100 characters), filter by role and status, sort by `name`, `email`, `last_sign_in` or `created`, page size 1-100. Returns the profile fields shown in the list, the current role, `position` (typed, or the role's name; searched too since migration 27), `total_count`, and **only `last_sign_in_at` from `auth.users`**. Writes nothing |
+| `get_user_detail(p_user_id)` | definer, stable, `authenticated` only (migration 15) | User page. Requires `users.view`. One user's profile, current role, `position` and `position_follows_role` (migration 27), who created or deactivated them, and **only `last_sign_in_at` from `auth.users`** |
 | `list_user_history(p_user_id, p_kind, p_limit, p_offset)` | definer, stable, `authenticated` only (migrations 15–17) | Recent activity on the user page. Requires `audit_logs.view`. `p_kind`: `all`, `changes` (`user.*`) or `sign_ins` (`auth.*`); page size 1–100. Returns the stored summary and a readable detail, never `metadata` or `request_id` |
 | `list_audit_logs(p_from, p_to, p_tz, p_event, p_about, p_actor, p_limit, p_offset)` | definer, stable, `authenticated` only (migrations 17, 19, 21, 23, 25) | Change History screen. Requires `audit_logs.view`. Date range as calendar days in the reader's time zone (checked against `pg_timezone_names`); event: a group (`changes`, `sign_ins`, `settings`, `lists`, `roles`, `campaigns`) or one action; "about" matches a user's name or email, a setting's name, a list item's name, a role's name (migration 21) or a campaign's code or name (migration 23); counts and pages through at most 1,000 matches (§14); "done by" matches the actor; plain "contains" search, max 100 characters; page size 1–100. `about_id` is set for users only (the screen links it to the user page) |
-| `private.audit_detail(p_action, p_changes)` | invoker, stable, not granted to clients (migrations 17, 19, 21) | The short readable detail shown next to a change, for example "Marketing Staff → Marketing Manager", "8 → 10", "Acme → Acme Corp" or "Added: View users; Removed: View the change history" |
+| `private.audit_detail(p_action, p_changes)` | invoker, stable, not granted to clients (migrations 17, 19, 21, 23, 27) | The short readable detail shown next to a change, for example "Marketing Staff → Marketing Manager", "8 → 10", "Acme → Acme Corp" or "Added: View users; Removed: View the change history" |
 | `private.session_predates_temp_password(p_user, p_session)` | invoker, stable, not granted to clients (migration 15) | Used by the access token hook: true when the session started before the user's current temporary password (ERD D19) |
 | `private.session_state(p_user, p_session, p_issued_at)` | invoker, stable, not granted to clients (migration 18) | `ok`, `superseded` (the session, or the token if Supabase already deleted the session, is older than the current temporary password) or `ended` (the session no longer exists). Used by `my_account_state()` |
 | `private.handle_auth_user_updated()` | trigger, `auth.users` update | ERD D8: email sync. Own password change → clear the flag and `temp_password_set_at`, set `password_changed_at`, audit. Administrator reset → set the flag and a new `temp_password_set_at`, audit. Recovery email sent → `auth.password_reset_requested` |
@@ -568,3 +572,18 @@ No new tables. So that Change History stays fast as `audit_logs` grows (2026-12-
 - **Cap:** `list_audit_logs` counts and pages through at most **1,000** matches. When more match, `total_count` is 1,001 and the screen shows "1,000+" with a note to narrow the search. Names and readable details are worked out only for the rows on the page.
 - **Default range:** the screen shows the **last 30 days** unless the person picks dates or "Show all dates" (this is the screen's default, not a database rule).
 - Same function signature and grants as before.
+
+---
+
+## 15. User position (built, migration 27)
+
+The **role** says what someone can do in CIM CRM; the **position** is their job title in the office. Two people can share a role and have different positions. The position is information only: it never grants or removes access (product owner, 2026-12-28; OD-53).
+
+- **Storage:** `profiles.position` (§2). NULL means the position **follows the role**: screens show the current role's name.
+- **Default:** a new user's position starts as the chosen role's name. The New user form fills it in when a role is chosen; it can be changed before saving.
+- **Typed by hand:** stored and kept when the role changes.
+- **Back to following:** emptying the field, or typing the role's own name (any capitals), stores NULL.
+- **Role change:** a position that follows the role moves with it, and the `user.role_changed` entry records that ("…; position moves with the role"). A typed position equal to the new role's name goes back to following the role.
+- **Who changes it:** `users.update`, like the display name. No new permission.
+- **Existing users:** no data change needed; each shows their role's name until a position is typed.
+- **Suggestions:** `list_position_suggestions()` offers positions already in use and the active role names, so titles stay consistent without a separate list to manage.

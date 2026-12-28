@@ -1,7 +1,7 @@
 "use server";
 
-// Changes on the user page (kickoff §7.4): display name, role, deactivate, reactivate and
-// reset temporary password.
+// Changes on the user page (kickoff §7.4): display name, position, role, deactivate,
+// reactivate and reset temporary password.
 // Each action checks its permission here, and the database function checks it again, plus
 // the rules it owns: not your own role or account, the last active Administrator, and the
 // user's current status (migrations 6 and 9). Every change writes its own change-history
@@ -17,7 +17,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isUserId } from "@/lib/users/detail";
 import { generateTemporaryPassword } from "@/lib/users/temporary-password";
-import { DISPLAY_NAME_MAX } from "@/lib/users/validation";
+import { DISPLAY_NAME_MAX, POSITION_MAX } from "@/lib/users/validation";
 
 export interface UserActionState {
   /** Shown after the change worked. */
@@ -92,6 +92,42 @@ export async function updateDisplayName(
 
   refresh();
   return { done: "Display name saved." };
+}
+
+/**
+ * Position (users.update, migration 27). Empty, or the role's own name, means the position
+ * follows the role again; the database decides that.
+ */
+export async function updatePosition(
+  userId: string,
+  _prev: UserActionState,
+  formData: FormData,
+): Promise<UserActionState> {
+  const check = await actorWith("users.update");
+  if ("state" in check) return check.state;
+  if (!isUserId(userId)) return { error: "This user does not exist." };
+
+  const position = String(formData.get("position") ?? "").trim();
+  if (position.length > POSITION_MAX) {
+    return { fieldError: `Use ${POSITION_MAX} characters or fewer.` };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("update_user_position", {
+    p_user_id: userId,
+    p_position: position,
+    p_request_id: randomUUID(),
+  });
+  if (error) {
+    if (error.code === "23514") return { fieldError: `Use ${POSITION_MAX} characters or fewer.` };
+    if (error.code === "P0002") return { error: "This user does not exist." };
+    if (error.code === "42501") return { error: "Your role is not allowed to make this change." };
+    logFailure("update_user_position", error);
+    return { error: TRY_AGAIN };
+  }
+
+  refresh();
+  return { done: "Position saved." };
 }
 
 /** Role (roles.assign). */

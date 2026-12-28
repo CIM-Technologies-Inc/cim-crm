@@ -17,7 +17,7 @@
 |---|---|---|
 | `users.view` | See the user list and user details (role, status, "Password not yet changed", last sign-in) | Administration › Users |
 | `users.create` | Create an account with email, display name, role and a temporary password (shown once) | Users › Create user |
-| `users.update` | Edit another user's display name; **set a new temporary password** for another user (proposed, OD-25) | User detail |
+| `users.update` | Edit another user's display name and **position** (job title, migration 27; information only, OD-53); **set a new temporary password** for another user (proposed, OD-25) | User detail |
 | `users.deactivate` | Deactivate **and reactivate** a user (proposed pairing, OD-18) | User detail |
 | `roles.view` | See roles, which permissions each role grants, and each role's history | Administration › Roles & Permissions (read-only without `roles.update`) |
 | `roles.assign` | Change another user's role (choosing the role when creating a user is covered by `users.create`; see OD-19) | User detail |

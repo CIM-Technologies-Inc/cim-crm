@@ -2,7 +2,7 @@
 
 // Accessible form building blocks (kickoff §7.2, §8.5): visible labels, errors linked to the
 // field and announced to screen readers, never colour alone, visible focus.
-import { useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { useState, type ChangeEvent, type InputHTMLAttributes, type ReactNode } from "react";
 import { Eye, EyeOff } from "lucide-react";
 
 import { buttonClass } from "@/components/ui/button";
@@ -123,6 +123,7 @@ export function SelectField({
   placeholder,
   defaultValue,
   required,
+  onChange,
 }: {
   id: string;
   name: string;
@@ -132,6 +133,7 @@ export function SelectField({
   placeholder: string;
   defaultValue?: string;
   required?: boolean;
+  onChange?: (event: ChangeEvent<HTMLSelectElement>) => void;
 }) {
   return (
     <div className="space-y-1.5">
@@ -144,6 +146,7 @@ export function SelectField({
         name={name}
         defaultValue={defaultValue ?? ""}
         required={required}
+        onChange={onChange}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
       >

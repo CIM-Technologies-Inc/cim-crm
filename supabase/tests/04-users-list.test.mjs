@@ -113,7 +113,7 @@ test("list_users: the Users list", async (tt) => {
     "Only the listed columns are returned (nothing else from auth.users)",
     a &&
       Object.keys(a).sort().join(",") ===
-        "created_at,display_name,email,id,last_sign_in_at,must_change_password,role_id,role_name,status,total_count",
+        "created_at,display_name,email,id,last_sign_in_at,must_change_password,position,role_id,role_name,status,total_count",
     a && Object.keys(a).join(","),
   );
   r = await list(B);
