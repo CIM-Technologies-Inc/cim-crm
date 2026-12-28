@@ -6,6 +6,7 @@ import { CalendarDays, ChevronRight, Layers, Tag, Wallet, type LucideIcon } from
 import { CampaignActions } from "@/components/campaigns/campaign-actions";
 import { CampaignEditor } from "@/components/campaigns/campaign-editor";
 import { CampaignPageStateProvider } from "@/components/campaigns/campaign-page-state";
+import { CampaignResults } from "@/components/campaigns/campaign-results";
 import { CampaignSpend } from "@/components/campaigns/campaign-spend";
 import { CampaignTabs } from "@/components/campaigns/campaign-tabs";
 import { NoAccess } from "@/components/shell/no-access";
@@ -155,6 +156,18 @@ async function CampaignContent({ params }: { params: Props["params"] }) {
                           categories={options?.expenseCategories ?? []}
                         />
                       ),
+                    },
+                  ]
+                : []),
+              ...(campaign.results &&
+              (campaign.status === "approved" ||
+                campaign.status === "closed" ||
+                campaign.results.entries > 0)
+                ? [
+                    {
+                      key: "results",
+                      label: "Results",
+                      content: <CampaignResults campaign={campaign} results={campaign.results} />,
                     },
                   ]
                 : []),

@@ -1,7 +1,7 @@
 "use server";
 
-// Changes on the Campaigns screens (migrations 23 and 28): create, save, submit, approve or
-// reject, close and cancel; and costs: add, mark as paid, void. Each action checks here that the user holds one of the permissions the
+// Changes on the Campaigns screens (migrations 23, 28 and 29): create, save, submit, approve
+// or reject, close and cancel; costs: add, mark as paid, void; and channel results. Each action checks here that the user holds one of the permissions the
 // change can need, and the database function then checks the exact rule for this campaign
 // (owner or creator, status, budget access, approval). Every change writes a change-history
 // entry in the same transaction, without budget amounts. Logs carry the error code only.
@@ -453,4 +453,75 @@ export async function voidExpense(
 
   refresh();
   return { done: "Cost voided." };
+}
+
+// ---------------------------------------------------------------------------------------
+// Channel results (migration 29): one channel's figures for one month. The database checks
+// who may enter them (an editor, or the campaign's owner or creator), the status, the
+// channel, the month and the figures again.
+// ---------------------------------------------------------------------------------------
+const RESULTS_ROLES: PermissionKey[] = ["campaigns.create", "campaigns.update"];
+const RESULT_FIGURES = ["reach", "impressions", "clicks", "engagements", "registrations"] as const;
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+function resultsError(fn: string, error: { code: string; message: string }): CampaignActionState {
+  if (error.code === "22023") {
+    const figure = RESULT_FIGURES.find((f) =>
+      new RegExp(`for ${f}$|^${f}`, "i").test(error.message),
+    );
+    const field = figure
+      ? figure
+      : /channel/i.test(error.message)
+        ? "channel_id"
+        : /month/i.test(error.message)
+          ? "month"
+          : null;
+    return field
+      ? { fieldErrors: { [field]: `${error.message}.` } }
+      : { error: `${error.message}.` };
+  }
+  if (error.code === "P0002") return { error: GONE };
+  return campaignError(fn, error);
+}
+
+/** Save (or, with every figure empty, remove) one channel's results for one month. */
+export async function saveResults(
+  campaignId: string,
+  removing: boolean,
+  _prev: CampaignActionState,
+  formData: FormData,
+): Promise<CampaignActionState> {
+  const refused = await allowed(RESULTS_ROLES);
+  if (refused) return refused;
+  if (!isId(campaignId)) return { error: GONE };
+
+  const fieldErrors: Record<string, string> = {};
+  const channel = text(formData, "channel_id");
+  const month = text(formData, "month");
+  if (!isId(channel)) fieldErrors.channel_id = "Choose a channel.";
+  if (!MONTH.test(month)) fieldErrors.month = "Choose a month.";
+  const figures: Record<string, number | null> = {};
+  for (const key of RESULT_FIGURES) {
+    const value = text(formData, key).replace(/[,\s]/g, "");
+    if (!value) figures[key] = null;
+    else if (!COUNT.test(value) || Number(value) > 1_000_000_000) {
+      fieldErrors[key] = "Enter a whole number from 0 to 1,000,000,000.";
+    } else figures[key] = Number(value);
+  }
+  const empty = RESULT_FIGURES.every((k) => figures[k] === null && !fieldErrors[k]);
+  if (empty && !removing) {
+    return { error: "Enter at least one figure. Leave out the ones the platform doesn't give." };
+  }
+  if (Object.keys(fieldErrors).length > 0) return { fieldErrors };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_campaign_results", {
+    p_campaign_id: campaignId,
+    p_fields: { channel_id: channel, month, ...figures },
+    p_request_id: randomUUID(),
+  });
+  if (error) return resultsError("save_campaign_results", error);
+
+  refresh();
+  return { done: empty ? "Entry removed." : "Results saved." };
 }

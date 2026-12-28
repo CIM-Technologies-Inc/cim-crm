@@ -79,6 +79,8 @@ export const EVENT_GROUPS = [
       { key: "campaign.expense_added", label: "Cost added" },
       { key: "campaign.expense_paid", label: "Cost marked as paid" },
       { key: "campaign.expense_voided", label: "Cost voided" },
+      { key: "campaign.results_saved", label: "Results saved" },
+      { key: "campaign.results_removed", label: "Results removed" },
     ],
   },
 ] as const;

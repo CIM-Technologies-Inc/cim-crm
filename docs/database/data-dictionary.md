@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Scope | §1–§9: the base-system tables in the `public` schema (full detail), plus the parts of `auth.users` and `auth.sessions` CIM CRM relies on. §10: **DRAFT** future entities, purpose and key fields only. §11: Settings & Lists (built). §12: Role editing (built). §13: Campaigns (built). §14: Change History speed safeguards (built). §15: User position (built) |
-| Status | **v4 (2026-12-18). Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`). v4 adds §11 Settings & Lists (migration 19, built ahead of kickoff §4.2 by the product owner's decision, OD-45), the functions from migrations 14–19 (§8), the new change-history events (§7.1) and `auth.sessions` (§1). The v4 additions need the team's review. **v5 (2026-12-23)** adds §13 Campaigns (migrations 23, 24 and 26), the campaign change-history events (§7.1) and §14 the Change History speed safeguards (migration 25); they need the team's review. **v6 (2026-12-28)** adds the user's position (migration 27): the `profiles.position` column (§2), its functions (§8), events (§7.1) and §15; it needs the team's review. **v7 (2026-12-28)** adds spend against budget (migration 28): §13.7 `campaign_expenses`, the Expense categories list, the cost functions and events; it needs the team's review |
+| Status | **v4 (2026-12-18). Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`). v4 adds §11 Settings & Lists (migration 19, built ahead of kickoff §4.2 by the product owner's decision, OD-45), the functions from migrations 14–19 (§8), the new change-history events (§7.1) and `auth.sessions` (§1). The v4 additions need the team's review. **v5 (2026-12-23)** adds §13 Campaigns (migrations 23, 24 and 26), the campaign change-history events (§7.1) and §14 the Change History speed safeguards (migration 25); they need the team's review. **v6 (2026-12-28)** adds the user's position (migration 27): the `profiles.position` column (§2), its functions (§8), events (§7.1) and §15; it needs the team's review. **v7 (2026-12-28)** adds spend against budget (migration 28): §13.7 `campaign_expenses`, the Expense categories list, the cost functions and events; it needs the team's review. **v8 (2026-12-28)** adds channel results (migration 29): §13.8 `campaign_channel_results`, `save_campaign_results`, the rates worked out by the database and the results events; it needs the team's review |
 | Database | Supabase PostgreSQL |
 | Conventions | snake_case table and column names (kickoff §5.1); UUID primary keys from `gen_random_uuid()`; all timestamps `timestamptz` in UTC, shown in Asia/Manila (company-standards §4); `created_at` / `updated_at` maintained by a shared `set_updated_at()` trigger |
 
@@ -162,6 +162,7 @@ Immutability: ERD D11. **Never stored:** passwords (temporary or own), tokens, r
 | `campaign.approved` / `campaign.rejected` | user | The Director approved a waiting campaign, or rejected it back to draft with a reason. Also `campaign.approved` when a campaign is **approved on submission** (decision B, or a budget below the approval threshold), with that reason as the note | `decide_campaign` / `submit_campaign` | status from/to and the note or reason |
 | `campaign.closed` | user | An approved campaign was closed with its post-campaign review | `close_campaign` | status from/to. Actual spend is not written |
 | `campaign.expense_added` / `campaign.expense_paid` / `campaign.expense_voided` | user | A cost was recorded, a committed cost marked as paid, or a cost voided with a reason (migration 28) | `add_campaign_expense` / `mark_campaign_expense_paid` / `void_campaign_expense` | category name and kind (committed or actual); the reason when voided. **Never the amount or the description** |
+| `campaign.results_saved` / `campaign.results_removed` | user | One channel's figures for one month were saved (added or changed), or removed by emptying every figure (migration 29) | `save_campaign_results` | channel name, month (YYYY-MM) and each figure that changed, from/to (counts, not money) |
 | `campaign.cancelled` | user | A campaign was cancelled with a reason | `cancel_campaign` | status from/to and the reason |
 
 Password events written by the trigger cannot be skipped. A user who changes their password directly through the Auth API, outside our pages, is still recorded and still has the flag cleared. Failed sign-ins are not copied into `audit_logs`; Supabase Auth keeps its own logs (OD-14).
@@ -267,7 +268,7 @@ Still draft, added when their module needs them:
 | `expense_categories` | Expense category list | name, active |
 | `campaign_targets` | Expected results for a campaign (Q4) | campaign, metric, target value |
 | `campaign_channels` | Channels a campaign runs on | campaign, channel (+ typed) |
-| `channel_results` | Reach and engagement per channel and period | campaign channel, period, reach, impressions, clicks, engagements |
+| `channel_results` | Reach and engagement per channel and period. **Built** as `campaign_channel_results` (migration 29, §13.8) | campaign channel, period, reach, impressions, clicks, engagements |
 | `tracking_links` | Tagged links that attribute visits and forms to a campaign | campaign, channel, UTM values, destination URL |
 
 ### 10.4 Online forms
@@ -466,7 +467,7 @@ Roles & Permissions became editable on 2026-12-21 (OD-2, ERD D20). No new tables
 
 ---
 
-## 13. Campaigns (built, migrations 23, 24, 26 and 28)
+## 13. Campaigns (built, migrations 23, 24, 26, 28 and 29)
 
 The first slice of M2 (tracker M2-1 to M2-3), built on 2026-12-22 from the Marketing requirements of 2026-12-21 and the product owner's decisions (OD-48; OD-33, OD-34 and OD-35 interim). **Clients have no direct access to the three tables:** RLS is on with no policies and no grants, and every read and write goes through the functions in §13.5, which check the caller's permissions and leave out budgets they may not see. Campaigns are never deleted: they end as closed or cancelled.
 
@@ -552,7 +553,7 @@ All `security definer`, `search_path = ''`, `EXECUTE` granted to `authenticated`
 | `decide_campaign(p_campaign_id, p_approve, p_note, p_request_id)` | Requires `campaigns.approve`; approve or reject (§13.4) |
 | `close_campaign(p_campaign_id, p_review, p_request_id)` / `cancel_campaign(p_campaign_id, p_reason, p_request_id)` | §13.4. Since migration 28 the review's actual spend is the total of the recorded actual costs (§13.7); a typed `actual_spend` is ignored |
 | `list_campaigns(p_search, p_status, p_brand_id, p_owner_id, p_waiting_for_me, p_limit, p_offset)` | The Campaigns list: only the campaigns the caller may see; search by code or name; filters; "waiting for my approval"; page size 1–100. Returns `budget_visible` and leaves `budget_amount` empty where the caller may not see it. Since migration 28 also `spend_used` (committed + actual, not voided), empty without budget access |
-| `get_campaign(p_campaign_id)` | One campaign with the names of its brand, type, currency, owner and tags, its timeline, and what the caller may do with it (edit, submit, approve, close, set the budget). Since migration 28 also `spend` (committed and actual totals and every cost, voided ones included), only with budget access, and `can.record_spend` |
+| `get_campaign(p_campaign_id)` | One campaign with the names of its brand, type, currency, owner and tags, its timeline, and what the caller may do with it (edit, submit, approve, close, set the budget). Since migration 28 also `spend` (committed and actual totals and every cost, voided ones included), only with budget access, and `can.record_spend`. Since migration 29 also `results` (totals and rates, totals by channel, and the monthly rows) for anyone who can see the campaign, and `can.record_results` (§13.8) |
 | `list_campaign_owners()` | Requires `campaigns.update`: the people who can own a campaign |
 | `list_campaign_options()` (migrations 24, 28) | The active items of the lists a campaign uses (brands, campaign types, currencies, channels, industries, regions, and expense categories since migration 28), for anyone who can see or create campaigns. The lists themselves stay readable only with `settings.view` |
 | `private.campaign_visible`, `campaign_budget_visible`, `campaign_can_set_budget`, `campaign_can_edit`, `campaign_can_end`, `can_own_campaigns`, `campaign_for_change`, `record_campaign_status` and the field parsers | Not granted to clients. The rules in §13.4 |
@@ -596,6 +597,50 @@ One row per cost recorded against a campaign's budget (tracker M2-4). Never dele
 | `void_campaign_expense(p_expense_id, p_reason, p_request_id)` | Voids a cost with a reason; it stays listed and stops counting; `campaign.expense_voided` |
 | `private.campaign_spend(p_campaign_id)` | Committed and actual totals, voided costs left out. Not granted to clients |
 | `private.expense_for_change`, `private.write_expense_audit` | Not granted to clients. Load and check a cost for a change; write its change-history entry without amounts |
+
+### 13.8 `campaign_channel_results` (migration 29)
+
+What a campaign got on each of its channels, one row per channel per month, **typed in by hand** from each platform's own reports (tracker M2-4). Integration or import waits for the proposal's discussion point 16 (which channels can give reliable data, and how). RLS on, no policies, no grants: read and written only through the functions below (ERD D26).
+
+| Column | Type | Null | Default | Rules |
+|---|---|---|---|---|
+| `id` | uuid | NN | `gen_random_uuid()` | **PK** |
+| `campaign_id` | uuid | NN | (none) | **FK →** `campaigns.id` `ON DELETE RESTRICT` |
+| `channel_list` / `channel_id` | text / uuid | NN | `'channels'` | **FK →** `list_items (list_key, id)`: an item of the Channels list. Saving requires it to be one of the campaign's channels |
+| `month` | date | NN | (none) | The first day of the month. **UK** with `campaign_id` and `channel_id` |
+| `reach` | integer | null | (none) | Unique people reached, as the platform reports it. 0 to 1,000,000,000; not more than `impressions` when both are given |
+| `impressions` | integer | null | (none) | Times the content was shown |
+| `clicks` | integer | null | (none) | Clicks on links or ads |
+| `engagements` | integer | null | (none) | Likes, comments, shares, replies |
+| `registrations` | integer | null | (none) | Sign-ups, for webinars and seminars |
+| `created_at` / `created_by` | timestamptz / uuid | NN | `now()` | Who entered it first |
+| `updated_at` / `updated_by` | timestamptz / uuid | NN | `now()` | Who saved it last |
+
+At least one of the five figures is required (not every platform gives all of them).
+
+**Rules (product owner, 2026-12-28):**
+- **Who sees results:** anyone who can see the campaign. They are counts, not budget data.
+- **Who enters them:** `campaigns.update` (any campaign), or `campaigns.create` on a campaign one owns or created (Interns included). No new permissions; the Administrator and Management have none.
+- **When:** only while the campaign is **approved**. Final figures are entered before closing; a closed campaign does not change.
+- **Month:** within the campaign's dates and not after the current month (Asia/Manila).
+- Saving a channel and month again replaces its figures; saving it with every figure empty removes it.
+- Saving results does not change the campaign's `updated_at`, so a Details form open at the same time stays valid.
+
+**Rates, worked out by the database** (proposal §4.2 and the Marketing requirements' KPI table). A rate's totals count only the rows that have both of its figures; reach is added up across channels and months, so one person can be counted more than once.
+
+| Rate | Formula | Shown |
+|---|---|---|
+| Engagement rate | engagements ÷ reach × 100 | Always. The proposal's formula; reach or impressions is to be confirmed by Marketing (OD-55) |
+| Click-through rate | clicks ÷ impressions × 100 | Always |
+| Cost per click | actual spend ÷ clicks | Campaign level only; only with budget access |
+| Cost per lead | actual spend ÷ actual leads | Closed campaigns; only with budget access. The leads count is the review's actual leads until the Leads module exists |
+| Registration-to-lead rate | actual leads ÷ registrations × 100 | Closed campaigns |
+
+| Function | Purpose |
+|---|---|
+| `save_campaign_results(p_campaign_id, p_fields, p_request_id)` | Saves one channel's figures for one month (`channel_id`, `month` as YYYY-MM, and `reach`, `impressions`, `clicks`, `engagements`, `registrations`, each a whole number or null). Returns the row's id, or null when removed. Writes `campaign.results_saved` or `campaign.results_removed`; nothing when no figure changed |
+| `private.campaign_results(p_campaign, p_see_budget)` | The `results` part of `get_campaign`. Not granted to clients |
+| `private.campaign_can_record_results`, `private.campaign_rate`, `private.campaign_count_text` | Not granted to clients. Who may enter results; a percentage to 2 decimals; a count for the change history |
 
 ---
 

@@ -73,6 +73,22 @@ export function todayInManila(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
 }
 
+/** "12.5%"; a dash when there is nothing to work it out from. */
+export function formatRate(value: number | string | null): string {
+  if (value === null || value === "") return "—";
+  return `${COUNT.format(Number(value))}%`;
+}
+
+/** "Oct 2026" from "2026-10". */
+export function formatMonth(value: string): string {
+  const [y, m] = value.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-GB", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(y, m - 1, 1)));
+}
+
 export function formatCount(value: number | null): string {
   return value === null ? "—" : COUNT.format(value);
 }

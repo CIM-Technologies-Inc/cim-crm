@@ -1,4 +1,4 @@
-// Campaigns (migrations 23, 24 and 28): reads for the list, the campaign page and the form's
+// Campaigns (migrations 23, 24, 28 and 29): reads for the list, the campaign page and the form's
 // choices. Every read goes through a database function that checks the caller's campaign
 // permissions and leaves out budgets they may not see; the pages check first as well.
 import "server-only";
@@ -166,6 +166,8 @@ export interface CampaignDetail {
   cancel_reason: string | null;
   /** Costs recorded against the budget (migration 28); null without budget access. */
   spend: CampaignSpend | null;
+  /** Channel results by month, with totals and rates (migration 29); missing before it. */
+  results?: CampaignResults;
   history: {
     from: CampaignStatus | null;
     to: CampaignStatus;
@@ -183,6 +185,8 @@ export interface CampaignDetail {
     change_owner: boolean;
     /** Record, mark paid and void costs: budget access and approved (migration 28). */
     record_spend: boolean;
+    /** Enter channel results: approved, and an editor or the owner/creator (migration 29). */
+    record_results?: boolean;
   };
 }
 
@@ -206,6 +210,44 @@ export interface CampaignSpend {
   actual: number | string;
   /** Newest first, voided ones included (shown as voided). */
   expenses: CampaignExpense[];
+}
+
+export interface ResultFigures {
+  reach: number | null;
+  impressions: number | null;
+  clicks: number | null;
+  engagements: number | null;
+  registrations: number | null;
+  /** Engagements ÷ reach × 100, worked out by the database. */
+  engagement_rate: number | string | null;
+  /** Clicks ÷ impressions × 100. */
+  click_through_rate: number | string | null;
+}
+
+export interface CampaignResultRow extends ResultFigures {
+  id: string;
+  channel_id: string;
+  channel: string;
+  /** YYYY-MM */
+  month: string;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface CampaignResults {
+  entries: number;
+  months: number;
+  totals: ResultFigures & {
+    /** Actual spend ÷ clicks; null without budget access. */
+    cost_per_click: number | string | null;
+    /** Actual spend ÷ actual leads, closed campaigns; null without budget access. */
+    cost_per_lead: number | string | null;
+    /** Actual leads ÷ registrations × 100, closed campaigns. */
+    registration_to_lead_rate: number | string | null;
+  };
+  by_channel: (ResultFigures & { channel: string })[];
+  /** Newest month first. */
+  rows: CampaignResultRow[];
 }
 
 export type CampaignResult =

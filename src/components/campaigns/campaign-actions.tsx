@@ -594,8 +594,9 @@ export function InputField({
   hideMark?: boolean;
   maxLength?: number;
   autoFocus?: boolean;
-  type?: "text" | "date";
+  type?: "text" | "date" | "month";
   defaultValue?: string;
+  min?: string;
   max?: string;
   hint?: string;
 }) {

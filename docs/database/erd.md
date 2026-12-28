@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Scope | Base system (kickoff §5.1): users, roles, permissions, change history. **Plus Settings & Lists**, built ahead of kickoff §4.2 by the product owner's decision on 2026-12-17 (OD-45), **and Campaigns** (M2, migrations 23, 24, 26 and 28; D21–D23, D25). **Plus the user's position** (migration 27, D24) |
+| Scope | Base system (kickoff §5.1): users, roles, permissions, change history. **Plus Settings & Lists**, built ahead of kickoff §4.2 by the product owner's decision on 2026-12-17 (OD-45), **and Campaigns** (M2, migrations 23, 24, 26, 28 and 29; D21–D23, D25, D26). **Plus the user's position** (migration 27, D24) |
 | Status | **v4 (2026-12-18).** v3 was approved by the team on 2026-12-14 (kickoff §13 review gate). **Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`, run on every push). v4 records what was built after approval: the Settings & Lists tables (D17, D18) and the ending of old sessions after an Administrator reset (D19). The v4 additions need the team's review |
 | Sources | Kickoff (2026-12-14) §4, §5, §6, §7; Proposal §13.1, §10.2 (background) |
 | Whole system | [erd-draft-full-system.md](erd-draft-full-system.md): all future modules as a draft. This file is the final base-system part |
@@ -10,6 +10,7 @@
 
 ### Changes after v4 (2026-12-28)
 
+- Migration 29 adds **channel results**: `campaign_channel_results` (D26). This addition needs the team's review.
 - Migration 28 adds **spend against budget**: `campaign_expenses` (D25) and the Expense categories list. This addition needs the team's review.
 - Migration 27 adds `profiles.position`, the user's job title, separate from their role (OD-53, D24). This addition needs the team's review.
 
@@ -63,6 +64,8 @@ erDiagram
     CAMPAIGNS ||--o{ CAMPAIGN_EXPENSES : "costs"
     LIST_ITEMS ||--o{ CAMPAIGN_EXPENSES : "expense category"
     PROFILES ||--o{ CAMPAIGN_EXPENSES : "recorded by"
+    CAMPAIGNS ||--o{ CAMPAIGN_CHANNEL_RESULTS : "results"
+    LIST_ITEMS ||--o{ CAMPAIGN_CHANNEL_RESULTS : "channel"
     PROFILES |o--o{ CAMPAIGN_STATUS_CHANGES : "changed by"
 
     AUTH_USERS {
@@ -247,6 +250,19 @@ erDiagram
         timestamptz voided_at "null = counts"
         text void_reason
     }
+
+    CAMPAIGN_CHANNEL_RESULTS {
+        uuid id PK
+        uuid campaign_id FK
+        uuid channel_id FK "channels item"
+        date month "first day; one row per channel per month"
+        int reach
+        int impressions
+        int clicks
+        int engagements
+        int registrations
+        uuid updated_by FK
+    }
 ```
 
 The diagram leaves the other `*_by` audit columns unlinked so it stays readable. All of them reference `profiles.id`. See the data dictionary.
@@ -280,6 +296,7 @@ The diagram leaves the other `*_by` audit columns unlinked so it stays readable.
 | D23 | **Campaigns are read and written only through functions**; the tables have RLS on, no policies and no grants. The functions check who may see or change each campaign (all, or only their own), hide budgets from people who may not see them, write every status change to `campaign_status_changes` and every change to `audit_logs` in the same transaction, and never write budget amounts to the change history. Campaigns are never deleted: they end as closed or cancelled. | Budgets must be hidden per person (OD-48 notes, decision C), which column-level RLS cannot do cleanly. The approval rules (Director approves; approved on submission for someone who can approve, or below the approval threshold; budget locked after approval) are enforced in the database, not only on screen. |
 | D24 | **A user's position is a column on `profiles`, and NULL means it follows the role.** The screens show the typed position or, when none, the current role's name, so a new user starts with the role's name and moves with role changes until a position is typed. Typing the role's name or nothing stores NULL again. The position never affects access. | The product owner's rule (OD-53): "the position is the role by default; I can change it". Storing NULL instead of a copy of the role's name keeps role renames and role changes in step with no extra updates, and needs no backfill. Typed text with suggestions instead of a list, because the default is the role's name (data dictionary §15) |
 | D25 | **Costs are rows of `campaign_expenses`, committed or actual, never deleted.** A committed cost is marked as paid (it becomes actual) instead of being entered again, so nothing is counted twice; a mistake is voided with a reason and stays listed. Seeing and recording costs follow the campaign's budget rules (D23) with no new permissions, and only while the campaign is approved. The review's actual spend at close is the total of the actual costs. Amounts and descriptions are never written to the change history. | The Marketing requirements (spend in the review, the 90% alert, budget utilization) and the proposal (committed and actual costs, expense categories). Totals come from the rows, so there is no stored total to drift (data dictionary §13.7) |
+| D26 | **Channel results are rows of `campaign_channel_results`, one per campaign, channel and month, with five optional counts.** Rates are not stored: the database works them out when the campaign is read, so they always match the figures and a change of formula (for example engagement rate on impressions) needs no data change. Typed in by hand until integrations are decided. | Proposal M2 and §4.2; discussion point 16 still open; product owner 2026-12-28 (OD-55) |
 
 ## 3. What is deliberately not here
 
