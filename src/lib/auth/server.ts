@@ -28,6 +28,8 @@ export interface SignedInUser {
   displayName: string;
   /** The name of the user's current role, or null if they have none. */
   roleName: string | null;
+  /** Their position (job title, migration 27): the typed one, or the role's name. */
+  position: string | null;
   permissions: string[];
 }
 
@@ -75,7 +77,7 @@ export async function requireActiveUser(): Promise<SignedInUser> {
 
   // Everyone may read their own current role and its name (RLS, migration 7).
   const [{ data: profile }, { data: permissions }, { data: role }] = await Promise.all([
-    supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle(),
+    supabase.from("profiles").select("display_name, position").eq("id", userId).maybeSingle(),
     supabase.rpc("my_permissions"),
     supabase
       .from("user_roles")
@@ -89,6 +91,7 @@ export async function requireActiveUser(): Promise<SignedInUser> {
     id: userId,
     displayName: (profile?.display_name as string | undefined) ?? "",
     roleName: role?.roles?.name ?? null,
+    position: (profile?.position as string | null | undefined) ?? role?.roles?.name ?? null,
     permissions: ((permissions as string[] | null) ?? []).slice(),
   };
 }

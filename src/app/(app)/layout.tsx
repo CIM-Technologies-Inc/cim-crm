@@ -27,7 +27,9 @@ async function SignedInShell({ children }: { children: React.ReactNode }) {
     <AppShell
       permissions={user.permissions}
       initialRail={rail}
-      userArea={<UserMenu name={user.displayName} roleName={user.roleName} />}
+      userArea={
+        <UserMenu name={user.displayName} position={user.position} roleName={user.roleName} />
+      }
     >
       {children}
     </AppShell>
