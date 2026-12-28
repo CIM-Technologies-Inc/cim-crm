@@ -39,6 +39,12 @@ export interface ListView {
     code: string | null;
     status: "active" | "retired";
     retired_at: string | null;
+    /** Added from a form, waiting for review (migration 30). */
+    needs_review: boolean;
+    /** Merged into this value; it can't be restored (migration 30). */
+    merged_into_name: string | null;
+    /** Other names, kept from merges. */
+    aliases: string[];
   }[];
 }
 type Item = ListView["items"][number];
@@ -71,7 +77,10 @@ export function ListItemsPanel({
 
   const q = query.trim().toLowerCase();
   const matches = (i: Item) =>
-    !q || i.name.toLowerCase().includes(q) || (i.code ?? "").toLowerCase().includes(q);
+    !q ||
+    i.name.toLowerCase().includes(q) ||
+    (i.code ?? "").toLowerCase().includes(q) ||
+    i.aliases.some((a) => a.toLowerCase().includes(q));
   const active = list.items.filter((i) => i.status === "active" && matches(i));
   const retired = list.items.filter((i) => i.status === "retired" && matches(i));
   const total = list.items.length;
@@ -200,6 +209,16 @@ function ItemName({ item }: { item: Item }) {
       {item.code && (
         <span className="rounded-md bg-surface px-1.5 py-0.5 font-mono text-[12px] text-muted ring-1 ring-line">
           {item.code}
+        </span>
+      )}
+      {item.needs_review && item.status === "active" && (
+        <span className="rounded-full bg-status-warn/15 px-2 py-0.5 text-[12px] font-medium text-ink">
+          New from a form
+        </span>
+      )}
+      {item.aliases.length > 0 && (
+        <span className="w-full text-[12px] text-muted">
+          Also called: {item.aliases.join(", ")}
         </span>
       )}
     </span>
@@ -432,13 +451,17 @@ function RetiredItem({
     <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
       <div className="min-w-0 space-y-0.5">
         <ItemName item={item} />
-        {item.retired_at && (
-          <p className="text-[13px] text-muted">
-            Retired <LocalDateTime value={item.retired_at} />
-          </p>
+        {item.merged_into_name ? (
+          <p className="text-[13px] text-muted">Merged into {item.merged_into_name}</p>
+        ) : (
+          item.retired_at && (
+            <p className="text-[13px] text-muted">
+              Retired <LocalDateTime value={item.retired_at} />
+            </p>
+          )
         )}
       </div>
-      {canUpdate && (
+      {canUpdate && !item.merged_into_name && (
         <button
           type="button"
           onClick={() => startTransition(() => restore())}

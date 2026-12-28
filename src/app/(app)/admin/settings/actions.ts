@@ -1,7 +1,9 @@
 "use server";
 
 // Changes on the Settings & Lists page (migration 19): change a setting or put an earlier
-// value back (settings.update), and add, rename, retire or restore list items (lists.update).
+// value back (settings.update), and add, rename, retire or restore list items (lists.update);
+// and review values added from forms: keep, merge, or mark as not the same (lists.review or
+// lists.update, migration 30).
 // Each action checks the permission here, and the database function checks it again with its
 // own rules. Every change writes a change-history entry in the same database transaction.
 // Logs carry the error code only.
@@ -9,7 +11,11 @@ import { randomUUID } from "node:crypto";
 
 import { refresh } from "next/cache";
 
-import { PermissionDeniedError, requirePermission } from "@/lib/authorization/server";
+import {
+  PermissionDeniedError,
+  getCurrentUser,
+  requirePermission,
+} from "@/lib/authorization/server";
 import { isId } from "@/lib/settings/format";
 import { createClient } from "@/lib/supabase/server";
 
@@ -214,4 +220,93 @@ export async function setListItemRetired(
   refresh();
   if (data === false) return { done: retire ? "Already retired." : "Already active." };
   return { done: retire ? "Retired." : "Restored." };
+}
+
+// ---------------------------------------------------------------------------------------
+// Review (migration 30). The database checks lists.review or lists.update again, that both
+// values are in the same list, and that the list's values can be merged.
+// ---------------------------------------------------------------------------------------
+export interface ReviewActionState {
+  done?: string;
+  error?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+const REVIEW_NOT_ALLOWED = "Your role is not allowed to review list values.";
+
+async function reviewAllowed(): Promise<ReviewActionState | null> {
+  const user = await getCurrentUser(); // redirects a session that has ended
+  return user.permissions.includes("lists.review") || user.permissions.includes("lists.update")
+    ? null
+    : { error: REVIEW_NOT_ALLOWED };
+}
+
+function reviewError(name: string, error: { code: string; message: string }): ReviewActionState {
+  if (error.code === "22023") return { error: `${error.message}.` };
+  if (error.code === "P0002") return { error: ITEM_GONE };
+  if (error.code === "42501") return { error: REVIEW_NOT_ALLOWED };
+  console.error(`${name} failed:`, error.code);
+  return { error: TRY_AGAIN };
+}
+
+/** Keep a value added from a form as it is. */
+export async function keepListValue(itemId: string): Promise<ReviewActionState> {
+  const refused = await reviewAllowed();
+  if (refused) return refused;
+  if (!isId(itemId)) return { error: ITEM_GONE };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("keep_list_value", {
+    p_item_id: itemId,
+    p_request_id: randomUUID(),
+  });
+  if (error) return reviewError("keep_list_value", error);
+  refresh();
+  return { done: data === false ? "Already reviewed." : "Kept." };
+}
+
+/** Merge one value into another; the form's "into_id" is the value kept. */
+export async function mergeListValue(
+  itemId: string,
+  _prev: ReviewActionState,
+  formData: FormData,
+): Promise<ReviewActionState> {
+  const refused = await reviewAllowed();
+  if (refused) return refused;
+  const into = String(formData.get("into_id") ?? "");
+  const from = String(formData.get("from_id") ?? itemId);
+  if (!isId(into)) return { fieldErrors: { into_id: "Choose the value to keep." } };
+  if (!isId(from)) return { error: ITEM_GONE };
+  if (from === into) return { fieldErrors: { into_id: "Choose a different value." } };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("merge_list_value", {
+    p_item_id: from,
+    p_into_id: into,
+    p_request_id: randomUUID(),
+  });
+  if (error) return reviewError("merge_list_value", error);
+  refresh();
+  const moved = data as { campaigns: number; results: number };
+  const campaigns = `${moved.campaigns} ${moved.campaigns === 1 ? "campaign" : "campaigns"} moved`;
+  return {
+    done: `Merged. ${campaigns}${moved.results > 0 ? `, ${moved.results} channel results moved` : ""}.`,
+  };
+}
+
+/** Mark two values flagged as possible duplicates as not the same. */
+export async function markListValuesDistinct(
+  itemId: string,
+  otherId: string,
+): Promise<ReviewActionState> {
+  const refused = await reviewAllowed();
+  if (refused) return refused;
+  if (!isId(itemId) || !isId(otherId)) return { error: ITEM_GONE };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("mark_list_values_distinct", {
+    p_item_id: itemId,
+    p_other_id: otherId,
+    p_request_id: randomUUID(),
+  });
+  if (error) return reviewError("mark_list_values_distinct", error);
+  refresh();
+  return { done: "Marked as not the same." };
 }

@@ -525,3 +525,54 @@ export async function saveResults(
   refresh();
   return { done: empty ? "Entry removed." : "Results saved." };
 }
+
+// ---------------------------------------------------------------------------------------
+// Values typed in on the campaign form (migration 30). The database uses the same name or a
+// known other name, offers similar values first, and otherwise adds the value marked "needs
+// review" for a list reviewer on Settings & Lists. No refresh: the form adds it to its own
+// choices, so unsaved changes on the form stay.
+// ---------------------------------------------------------------------------------------
+const FORM_LISTS = new Set(["brands", "campaign_types", "channels", "industries", "regions"]);
+
+export interface ListValueMatch {
+  id: string;
+  name: string;
+  /** same, other_name, plural, spelling or contains */
+  reason: string;
+}
+
+export interface ListValueResult {
+  result?: "exists" | "other_name" | "similar" | "added";
+  id?: string;
+  name?: string;
+  matches?: ListValueMatch[];
+  error?: string;
+}
+
+/** Use or add a list value typed on the campaign form; `force` adds it despite similar ones. */
+export async function addListValue(
+  listKey: string,
+  name: string,
+  force: boolean,
+): Promise<ListValueResult> {
+  const refused = await allowed(["campaigns.create", "campaigns.update"]);
+  if (refused) return { error: refused.error };
+  if (!FORM_LISTS.has(listKey)) return { error: "Values can't be added to this list here." };
+  const trimmed = String(name ?? "").trim();
+  if (!trimmed || trimmed.length > 100) return { error: "Enter a name of 1 to 100 characters." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("add_list_value", {
+    p_list_key: listKey,
+    p_name: trimmed,
+    p_force: force === true,
+    p_request_id: randomUUID(),
+  });
+  if (error) {
+    if (error.code === "22023") return { error: `${error.message}.` };
+    if (error.code === "42501") return { error: NOT_ALLOWED };
+    console.error("add_list_value failed:", error.code);
+    return { error: TRY_AGAIN };
+  }
+  return data as ListValueResult;
+}

@@ -272,6 +272,10 @@ export interface Choice {
   id: string;
   name: string;
   code: string | null;
+  /** Other names kept from merges: typing one finds this value (migration 30). */
+  aliases?: string[];
+  /** Added from a form and not reviewed yet (migration 30). */
+  needsReview?: boolean;
 }
 
 export interface CampaignOptions {
@@ -311,9 +315,21 @@ export async function fetchCampaignOptions(): Promise<CampaignOptions> {
     console.error("list_campaign_options failed:", error.code);
     return options;
   }
-  for (const row of (data ?? []) as (Choice & { list_key: string })[]) {
+  for (const row of (data ?? []) as (Choice & {
+    list_key: string;
+    aliases: string[] | null;
+    needs_review: boolean | null;
+  })[]) {
     const field = LIST_FIELD[row.list_key];
-    if (field) options[field].push({ id: row.id, name: row.name, code: row.code });
+    if (field) {
+      options[field].push({
+        id: row.id,
+        name: row.name,
+        code: row.code,
+        aliases: row.aliases ?? [],
+        needsReview: row.needs_review === true,
+      });
+    }
   }
   return options;
 }

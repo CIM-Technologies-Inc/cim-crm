@@ -49,6 +49,9 @@ export const EVENT_GROUPS = [
       { key: "list_item.updated", label: "List item changed" },
       { key: "list_item.retired", label: "List item retired" },
       { key: "list_item.restored", label: "List item restored" },
+      { key: "list_item.kept", label: "List item kept after review" },
+      { key: "list_item.merged", label: "List items merged" },
+      { key: "list_item.marked_distinct", label: "List items marked not the same" },
     ],
   },
   {

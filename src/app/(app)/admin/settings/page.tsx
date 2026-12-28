@@ -21,6 +21,7 @@ import { ContentLoading } from "@/components/shell/content-loading";
 import { NoAccess } from "@/components/shell/no-access";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ListItemsPanel } from "@/components/settings/list-controls";
+import { ListReviewPanel } from "@/components/settings/list-review";
 import { SettingEditor, SettingHistoryPanel } from "@/components/settings/setting-controls";
 import { ChangeHistoryLink } from "@/components/ui/change-history-link";
 import { LocalDateTime } from "@/components/ui/local-date-time";
@@ -33,7 +34,7 @@ import {
   fetchSettings,
   type SettingWithHistory,
 } from "@/lib/settings/settings";
-import { fetchLists } from "@/lib/settings/lists";
+import { fetchListReview, fetchLists } from "@/lib/settings/lists";
 
 export const metadata: Metadata = { title: "Settings & Lists" };
 
@@ -64,7 +65,8 @@ const SETTING_UI: Record<string, { icon: LucideIcon; effect: string }> = {
 // Settings & Lists (migration 19). The title shows at once; the tab, the permission check
 // and the reads run on the server inside <Suspense>. list_settings and list_setting_history
 // check settings.view again in the database; changes need settings.update. The lists are read
-// with settings.view too; list changes need lists.update.
+// with settings.view too; list changes need lists.update. People with lists.review only
+// (migration 30) see the Lists tab alone, with the review of values added from forms.
 export default function SettingsPage({ searchParams }: PageProps<"/admin/settings">) {
   return (
     <>
@@ -83,16 +85,25 @@ async function Content({
 }: {
   searchParams: PageProps<"/admin/settings">["searchParams"];
 }) {
-  if (!(await can("settings.view"))) return <NoAccess />;
+  const [canView, canReview, canUpdateLists] = await Promise.all([
+    can("settings.view"),
+    can("lists.review"),
+    can("lists.update"),
+  ]);
+  if (!canView && !canReview) return <NoAccess />;
   const params = await searchParams;
-  const tab: Tab = params.tab === "lists" ? "lists" : "settings";
+  const tab: Tab = params.tab === "lists" || !canView ? "lists" : "settings";
   const listParam = typeof params.list === "string" ? params.list : undefined;
 
   return (
     <div className="max-w-4xl space-y-6">
-      <Tabs current={tab} />
+      {canView && <Tabs current={tab} />}
       <div id="settings-tabpanel">
-        {tab === "settings" ? <SettingsTab /> : <ListsTab listParam={listParam} />}
+        {tab === "settings" ? (
+          <SettingsTab />
+        ) : (
+          <ListsTab listParam={listParam} canReview={canReview || canUpdateLists} />
+        )}
       </div>
     </div>
   );
@@ -249,7 +260,13 @@ const LIST_ICONS: Record<string, LucideIcon> = {
   regions: MapPin,
 };
 
-async function ListsTab({ listParam }: { listParam: string | undefined }) {
+async function ListsTab({
+  listParam,
+  canReview,
+}: {
+  listParam: string | undefined;
+  canReview: boolean;
+}) {
   const [lists, canUpdate, canViewHistory] = await Promise.all([
     fetchLists(),
     can("lists.update"),
@@ -268,6 +285,10 @@ async function ListsTab({ listParam }: { listParam: string | undefined }) {
   }
 
   const current = lists.find((l) => l.key === listParam) ?? lists[0];
+  const review = canReview ? await fetchListReview(current.key) : null;
+  const waiting = (key: string) =>
+    lists.find((l) => l.key === key)?.items.filter((i) => i.needs_review && i.status === "active")
+      .length ?? 0;
 
   return (
     <div className="grid gap-4 md:grid-cols-[14rem_minmax(0,1fr)] md:items-start">
@@ -290,6 +311,12 @@ async function ListsTab({ listParam }: { listParam: string | undefined }) {
                 >
                   <Icon aria-hidden="true" className="size-4 shrink-0" />
                   <span className="whitespace-nowrap md:flex-1">{l.name}</span>
+                  {canReview && waiting(l.key) > 0 && (
+                    <span className="rounded-full bg-status-warn/20 px-1.5 text-[11px] font-semibold text-ink">
+                      {waiting(l.key)} new
+                      <span className="sr-only"> to review</span>
+                    </span>
+                  )}
                   <span
                     className={`text-[12px] tabular-nums ${selected ? "text-brand-hover" : "text-muted"}`}
                   >
@@ -304,12 +331,17 @@ async function ListsTab({ listParam }: { listParam: string | undefined }) {
         </ul>
       </nav>
 
-      <ListItemsPanel
-        key={current.key}
-        list={current}
-        canUpdate={canUpdate}
-        historyHref={canViewHistory ? "/admin/change-history?event=lists" : null}
-      />
+      <div className="min-w-0 space-y-4">
+        {review?.mergeable && (
+          <ListReviewPanel key={`review-${current.key}`} list={current} review={review} />
+        )}
+        <ListItemsPanel
+          key={`items-${current.key}`}
+          list={current}
+          canUpdate={canUpdate}
+          historyHref={canViewHistory ? "/admin/change-history?event=lists" : null}
+        />
+      </div>
     </div>
   );
 }

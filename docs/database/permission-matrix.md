@@ -11,6 +11,7 @@
 | v5 change (2026-12-21) | **`roles.update`** added (migration 21, OD-2), Administrator only: add, rename, retire and restore roles and change their permissions on screen. Nobody can change their own role, and every change keeps someone active who can assign and edit roles (ERD D20) |
 | v6 change (2026-12-22) | **The eight `campaigns.*` permissions** (migration 23, M2 Campaigns), with starting grants from the Marketing requirements (open-decisions note C, OD-48, decision C). Sales roles get none. **The Administrator gets none either:** campaigns are Marketing's work, and the Administrator can grant them on Roles & Permissions if needed. **Needs the team's review** |
 | v7 change (2026-12-28) | No new permissions. **Channel results** (migration 29) follow existing ones (see §3). **The Administrator still has no campaign permissions: decided by the product owner** (OD-56) |
+| v8 change (2026-12-28) | **`lists.review`** added (migration 30, OD-57): Administrator, Marketing Director, Marketing Manager. Campaign creators and editors can add list values from the campaign form (no new permission). **Needs the team's review** |
 
 ## 1. Permissions and what each one allows
 
@@ -26,6 +27,7 @@
 | `audit_logs.view` | See the change history for users and access | Administration › Change History; history tab on User detail |
 | `settings.view` | See the settings, their history, and the editable lists. Also shows the Settings & Lists menu item (OD-41) | Administration › Settings & Lists |
 | `settings.update` | Change a setting within its allowed range, and restore an earlier value | Settings & Lists › Settings |
+| `lists.review` | See the lists, and keep or merge values added from forms and values that may be duplicates. Also shows the Settings & Lists menu item (Lists tab only without `settings.view`) | Administration › Settings & Lists › Lists |
 | `lists.update` | Add, rename, retire and restore list items | Settings & Lists › Lists |
 | `campaigns.view` | See every campaign (opens the Campaigns menu) | Campaigns |
 | `campaigns.view_own` | See only the campaigns they own or created (also opens the Campaigns menu) | Campaigns |
@@ -58,6 +60,7 @@ Roles in screen order. Marketing Staff was retired by migration 20 (it grants no
 | `settings.view` | ✅ | ✅ | ❌ ❓ | ❌ ❓ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `settings.update` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `lists.update` | ✅ | ❌ | ❌ ❓ | ❌ ❓ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `lists.review` | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `campaigns.view` | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | `campaigns.view_own` | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ |
 | `campaigns.create` | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
@@ -106,4 +109,5 @@ Roles in screen order. Marketing Staff was retired by migration 20 (it grants no
 | Spend follows the budget rules: who can see a campaign's budget sees its costs; who can set its budget records, marks paid and voids costs, only while it is approved (no new permissions; Interns have none) | Marketing requirements; product owner 2026-12-28 | `get_campaign`, `list_campaigns`, `add_campaign_expense`, `mark_campaign_expense_paid`, `void_campaign_expense` (migration 28) |
 | Channel results: everyone who can see a campaign sees its results; `campaigns.update`, or `campaigns.create` on a campaign one owns or created (Interns included), enters them, only while it is approved. Cost per click and cost per lead only with budget access | Proposal M2; product owner 2026-12-28 (OD-55) | `get_campaign`, `save_campaign_results` (migration 29) |
 | The Administrator has no campaign permissions | Product owner 2026-12-28 (OD-56) | No `campaigns.*` grants; nobody can change their own role's permissions, so an Administrator cannot grant them to themselves |
+| Values typed in on a campaign form are added to Brands, Campaign types, Channels, Industries or Regions (not Currencies or Expense categories), usable at once and marked for review; similar values are offered first; only a person with `lists.review` (or `lists.update`) merges or keeps them | Marketing team's request; product owner 2026-12-28 (OD-57) | `add_list_value` (`campaigns.create` or `campaigns.update`), `keep_list_value`, `merge_list_value`, `mark_list_values_distinct` (migration 30) |
 | When delegated, an actor can only assign roles whose permissions they hold themselves | **Not in M1A** (OD-19) | Not needed while only the Administrator holds `users.create` / `roles.assign` |
