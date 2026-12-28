@@ -203,9 +203,9 @@ export const MODULES = [
     path: "/admin/settings",
     icon: "settings",
     status: "available",
-    // OD-41: hidden from users without these since migration 19. lists.review (migration 30)
-    // opens the Lists tab only, for reviewing values added from forms.
-    permission: ["settings.view", "lists.review"],
+    // OD-41: hidden from users without these since migration 19. lists.update_marketing
+    // (migration 32) opens the Lists tab only, for the Marketing Director.
+    permission: ["settings.view", "lists.update_marketing"],
     description: "Change system settings and the editable lists.",
   },
 ] as const satisfies readonly ModuleEntry[];

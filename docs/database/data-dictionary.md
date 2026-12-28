@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Scope | §1–§9: the base-system tables in the `public` schema (full detail), plus the parts of `auth.users` and `auth.sessions` CIM CRM relies on. §10: **DRAFT** future entities, purpose and key fields only. §11: Settings & Lists (built). §12: Role editing (built). §13: Campaigns (built). §14: Change History speed safeguards (built). §15: User position (built). §16: List values from forms and review (built) |
-| Status | **v4 (2026-12-18). Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`). v4 adds §11 Settings & Lists (migration 19, built ahead of kickoff §4.2 by the product owner's decision, OD-45), the functions from migrations 14–19 (§8), the new change-history events (§7.1) and `auth.sessions` (§1). The v4 additions need the team's review. **v5 (2026-12-23)** adds §13 Campaigns (migrations 23, 24 and 26), the campaign change-history events (§7.1) and §14 the Change History speed safeguards (migration 25); they need the team's review. **v6 (2026-12-28)** adds the user's position (migration 27): the `profiles.position` column (§2), its functions (§8), events (§7.1) and §15; it needs the team's review. **v7 (2026-12-28)** adds spend against budget (migration 28): §13.7 `campaign_expenses`, the Expense categories list, the cost functions and events; it needs the team's review. **v8 (2026-12-28)** adds channel results (migration 29): §13.8 `campaign_channel_results`, `save_campaign_results`, the rates worked out by the database and the results events; it needs the team's review. **v9 (2026-12-28)** adds §16 list values typed in from forms and their review (migration 30), the `lists.review` permission and the new list events; it needs the team's review |
+| Status | **v4 (2026-12-18). Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`). v4 adds §11 Settings & Lists (migration 19, built ahead of kickoff §4.2 by the product owner's decision, OD-45), the functions from migrations 14–19 (§8), the new change-history events (§7.1) and `auth.sessions` (§1). The v4 additions need the team's review. **v5 (2026-12-23)** adds §13 Campaigns (migrations 23, 24 and 26), the campaign change-history events (§7.1) and §14 the Change History speed safeguards (migration 25); they need the team's review. **v6 (2026-12-28)** adds the user's position (migration 27): the `profiles.position` column (§2), its functions (§8), events (§7.1) and §15; it needs the team's review. **v7 (2026-12-28)** adds spend against budget (migration 28): §13.7 `campaign_expenses`, the Expense categories list, the cost functions and events; it needs the team's review. **v8 (2026-12-28)** adds channel results (migration 29): §13.8 `campaign_channel_results`, `save_campaign_results`, the rates worked out by the database and the results events; it needs the team's review. **v9 (2026-12-28)** adds §16 list values typed in from forms and their review (migration 30), the `lists.review` permission and the new list events; it needs the team's review. **v10 (2026-12-28)**: values from forms become suggestions for everyone but list owners (migration 31, §16). **v11 (2026-12-28)**: values from forms, suggestions and review removed; the Marketing Director keeps the marketing lists; retired values deleted once by a data patch (migration 32, §16) |
 | Database | Supabase PostgreSQL |
 | Conventions | snake_case table and column names (kickoff §5.1); UUID primary keys from `gen_random_uuid()`; all timestamps `timestamptz` in UTC, shown in Asia/Manila (company-standards §4); `created_at` / `updated_at` maintained by a shared `set_updated_at()` trigger |
 
@@ -153,11 +153,12 @@ Immutability: ERD D11. **Never stored:** passwords (temporary or own), tokens, r
 | `setting.changed` / `setting.restored` | user | A setting changed, or an earlier value was restored (migration 19). `resource_type = 'setting'` | `update_setting` / `restore_setting_version` | value from/to |
 | `list_item.created` / `list_item.updated` | user | A list item was added, or its name or code changed. `resource_type = 'list_item'` | `create_list_item` / `update_list_item` | name and code from/to (only the fields that changed) |
 | `list_item.retired` / `list_item.restored` | user | A list item was retired or brought back | `retire_list_item` / `restore_list_item` | the item's name |
-| `list_item.created` (from a form) | user | A value was typed in on a campaign form and added, waiting for review (migration 30) | `add_list_value` | name, and `needs_review` |
-| `list_item.kept` / `list_item.merged` / `list_item.marked_distinct` | user | A reviewer kept a value added from a form, merged one value into another, or marked two values as not the same (migration 30) | `keep_list_value` / `merge_list_value` / `mark_list_values_distinct` | the name; for a merge, from/to names and how many campaigns and channel results moved |
+| `list_item.created` (from a form), `list_item.kept`, `list_item.merged`, `list_item.marked_distinct` | user | Migrations 30 and 31 only, removed by migration 32; earlier entries stay readable | (removed) | the name; for a merge, from/to names and how many campaigns and channel results moved |
+| `list_item.deleted` | system | A retired list value was deleted by a data patch (2026-12-28; read since migration 32) | data patch | the name it had |
 | `role.created` / `role.updated` | user | A role was added, or renamed or described (migration 21). `resource_type = 'role'` | `create_role` / `update_role` | name (and description) from/to; on add, the copied permissions and `copied_from` |
 | `role.permissions_changed` / `role.permissions_restored` | user | A role's permissions were set on screen, or put back from its history | `set_role_permissions` / `restore_role_permissions` | the full permission keys from/to; the detail lists what was added and removed |
 | `role.retired` / `role.restored` | user | A role was retired or brought back | `retire_role` / `restore_role` | the role's name |
+| `role.deleted` | system | A retired role was deleted by a data patch (2026-12-28; read since migration 32) | data patch | the name it had |
 | `campaign.created` | user | A campaign was created as a draft (migration 23). `resource_type = 'campaign'` | `create_campaign` | code and name |
 | `campaign.updated` | user | Campaign fields were changed and saved | `update_campaign` | which fields changed (for example "brand, campaign type"). **Budget amounts are never written to the change history**, only that the budget changed |
 | `campaign.submitted` | user | A draft was sent for approval | `submit_campaign` | status from/to |
@@ -446,7 +447,7 @@ Unique key `(list_key, id)`: a later table links to an item with a two-column fo
 | `update_setting(p_setting_id, p_value, p_request_id)` | definer, `authenticated` | Requires `settings.update`. Checks the type and range (`22023` if outside it), saves the value and a version, writes `setting.changed`. Returns false and writes nothing when the value is already current |
 | `restore_setting_version(p_version_id, p_request_id)` | definer, `authenticated` | Requires `settings.update`. Puts an earlier version's value back, checked against **today's** range, as a new `restored` version; writes `setting.restored` |
 | `list_lists()` | definer, stable, `authenticated` | Requires `settings.view`. Each list with its number of active and retired items |
-| `create_list_item(p_list_key, p_name, p_code, p_request_id)` | definer, `authenticated` | Requires `lists.update`. Trims and checks the name and code; `23505` if the name or code is taken in that list; writes `list_item.created` |
+| `create_list_item(p_list_key, p_name, p_code, p_request_id)` | definer, `authenticated` | Requires `lists.update` (or, since migration 32, `lists.update_marketing` for the marketing lists, §16). Trims and checks the name and code; `23505` if the name or code is taken in that list; writes `list_item.created` |
 | `update_list_item(p_item_id, p_name, p_code, p_request_id)` | definer, `authenticated` | Requires `lists.update`. Rename or change the code, same checks; returns false when nothing changed; writes `list_item.updated` |
 | `retire_list_item(p_item_id, p_request_id)` / `restore_list_item(…)` | definer, `authenticated` | Requires `lists.update`. Returns false when the item already has that status; writes `list_item.retired` / `list_item.restored` |
 | `private.setting_integer(p_key, p_fallback)` | invoker, stable, not granted to clients | A whole-number setting, or the fallback if it is missing or unreadable. Used by `temporary_password_lifetime()` and `my_account_state()` |
@@ -670,36 +671,30 @@ The **role** says what someone can do in CIM CRM; the **position** is their job 
 - **Existing users:** no data change needed; each shows their role's name until a position is typed.
 - **Suggestions:** `list_position_suggestions()` offers positions already in use and the active role names, so titles stay consistent without a separate list to manage.
 
-## 16. List values from forms and review (built, migration 30)
+## 16. The marketing lists (built, migration 32)
 
-The Marketing team asked (2026-12-28) that list fields on campaign (and later lead) forms accept values that are not on the list yet, and that the system catch values that mean the same thing ("fb" and "Facebook"), so reports and KPIs are not split. Product owner's go-ahead the same day (OD-57; ERD D27).
+Migrations 30 and 31 let people type new list values on campaign forms, as suggestions reviewed by the Director and Manager, with a duplicate check and merging. **Migration 32 removed all of that** (product owner's decision 2026-12-28, OD-57): new values are not typed on forms. Staff ask the Marketing Director, who adds them on Settings & Lists, so duplicates are kept out at the source.
 
-**Which lists take values from forms:** Brands, Campaign types, Channels, Industries, Regions. **Not** Currencies (codes that money depends on) or Expense categories (to be confirmed with Finance, task M0-3). Lead fields follow the same pattern when the Leads module is built.
+**Campaign forms:** Brand, Campaign type, Channels, Industries and Regions are search boxes over the list (type to find; the names that start with what was typed come first). Nothing can be added from the form.
 
-**Adding** (`add_list_value`, anyone with `campaigns.create` or `campaigns.update`):
-1. The same name, capitals and spaces ignored: that value is used, nothing is added. A retired value with that name that was merged gives the value it was merged into; a retired value that was not merged is refused ("ask a list reviewer to restore it").
-2. A known **other name** (compared without capitals, spaces or punctuation): the value it belongs to is used.
-3. Otherwise, unless the person already chose "add anyway", similar values are offered first (up to 5): the same name apart from punctuation, singular and plural, a small typo (1 letter for names under 8 characters, 2 from 8), or one name containing the other (3 characters or more).
-4. Otherwise the value is added, **usable at once by everyone**, with `needs_review = true`.
+**Who changes which list:**
 
-**Review** (`lists.review`: Administrator, Marketing Director, Marketing Manager; `lists.update` also works): on Settings & Lists, each list shows values new from forms (who added them, which campaigns use them) and possible duplicates (pairs of active values that look alike and were not marked as not the same). A reviewer can **keep** a value, **merge** it into another, or mark a pair **not the same**. People with `lists.review` but not `settings.view` see only the Lists tab, read-only apart from the review.
-
-**Merging** (`merge_list_value`): everything that uses the merged value moves to the value kept, **past and closed campaigns included**: campaign brand and type (`campaigns.brand_id`, `campaign_type_id`), channels, industries and regions (`campaign_list_items`, one tag per campaign), and channel results (`campaign_channel_results`; a month both values have is added together into one entry). The merged value is retired with `merged_into` set and cannot be restored; its name, and its own other names, become other names of the value kept. Nothing is merged automatically. A table added later that refers to these lists must be added to `merge_list_value`.
-
-| Column / table | Type | Rules |
+| Who | Permission | Lists |
 |---|---|---|
-| `list_items.needs_review` | boolean, NN, default false | True for a value added from a form until it is kept or merged |
-| `list_items.merged_into` | uuid, null | **FK →** `list_items (list_key, id)`, same list; only on retired values; never itself |
-| `list_item_aliases` | table | `id` PK; `list_key` + `item_id` **FK →** `list_items (list_key, id)`; `alias` (1 to 100 characters); `alias_key` (the alias without capitals, spaces or punctuation), **UK** with `list_key`; `created_at`, `created_by`. RLS on; read with `settings.view` or `lists.review`; written only by `merge_list_value` |
-| `list_item_distinct_pairs` | table | **PK** (`list_key`, `item_a`, `item_b`), `item_a < item_b`, both **FK →** `list_items (list_key, id)`; `decided_at`, `decided_by`. RLS on, no client access |
+| Administrator | `lists.update` | Every list |
+| Marketing Director | `lists.update_marketing` (new, migration 32) | Brands, Campaign types, Channels, Industries, Regions: add, rename, retire and restore. Settings & Lists opens on the Lists tab only, with these five lists (`list_lists` and RLS) |
+| Everyone else, the Manager included | none | Read the active values through `list_campaign_options` |
+
+**Nothing is deleted on screen:** values and roles are retired, so what was used stays readable on old campaigns and in user histories.
+
+**Data clean-up** (2026-12-28, product owner): retired values and roles were deleted once by a data patch run on the test project, not by a migration: two retired brands and the retired Marketing Staff role, none of them used. The patch writes a `list_item.deleted` or `role.deleted` system entry before each delete; since migration 32 `list_audit_logs` names a deleted value or role from that entry, so its earlier entries still say what they were about and can be found by name.
+
+**Removed by migration 32:** `list_items.needs_review` and `merged_into`; the tables `list_item_aliases` and `list_item_distinct_pairs`; the permission `lists.review`; `add_list_value`, `keep_list_value`, `merge_list_value`, `mark_list_values_distinct`, `get_list_review` and their private helpers.
 
 | Function | Purpose |
 |---|---|
-| `add_list_value(p_list_key, p_name, p_force, p_request_id)` | Uses or adds a value typed on a form (steps above). Returns `{result: exists \| other_name \| similar \| added, id, name, matches}` |
-| `get_list_review(p_list_key)` | Reviewers: `{mergeable, pending, duplicates}` for one list |
-| `keep_list_value(p_item_id, p_request_id)` | Clears `needs_review`; false when it was not waiting; `list_item.kept` |
-| `merge_list_value(p_item_id, p_into_id, p_request_id)` | Merges as above; returns `{campaigns, results}` moved; `list_item.merged` |
-| `mark_list_values_distinct(p_item_id, p_other_id, p_request_id)` | Stops flagging the pair; `list_item.marked_distinct` |
-| `list_lists()` | Since migration 30 also for `lists.review` |
-| `list_campaign_options()` | Dropped and created again: adds `aliases` (so typing an other name finds the value) and `needs_review` |
-| `private.list_value_key`, `list_value_stem`, `text_distance`, `list_value_likeness`, `list_value_matches`, `list_accepts_form_values`, `require_list_reviewer` | Not granted to clients. Comparing names, and who may review |
+| `create_list_item`, `update_list_item`, `retire_list_item`, `restore_list_item` | Same signatures as migration 19; since migration 32 `lists.update`, or `lists.update_marketing` for the five marketing lists (`private.require_list_editor`) |
+| `list_lists()` | Every list with `settings.view`; the five marketing lists with `lists.update_marketing` |
+| `list_campaign_options()` | Dropped and created again: back to `list_key, id, name, code` |
+| `list_audit_logs(…)` | Same signature; names deleted list values and roles from their deleted entry |
+| `private.list_is_marketing`, `require_list_editor` | Not granted to clients |

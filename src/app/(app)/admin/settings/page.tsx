@@ -21,7 +21,6 @@ import { ContentLoading } from "@/components/shell/content-loading";
 import { NoAccess } from "@/components/shell/no-access";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { ListItemsPanel } from "@/components/settings/list-controls";
-import { ListReviewPanel } from "@/components/settings/list-review";
 import { SettingEditor, SettingHistoryPanel } from "@/components/settings/setting-controls";
 import { ChangeHistoryLink } from "@/components/ui/change-history-link";
 import { LocalDateTime } from "@/components/ui/local-date-time";
@@ -34,7 +33,7 @@ import {
   fetchSettings,
   type SettingWithHistory,
 } from "@/lib/settings/settings";
-import { fetchListReview, fetchLists } from "@/lib/settings/lists";
+import { fetchLists } from "@/lib/settings/lists";
 
 export const metadata: Metadata = { title: "Settings & Lists" };
 
@@ -65,8 +64,9 @@ const SETTING_UI: Record<string, { icon: LucideIcon; effect: string }> = {
 // Settings & Lists (migration 19). The title shows at once; the tab, the permission check
 // and the reads run on the server inside <Suspense>. list_settings and list_setting_history
 // check settings.view again in the database; changes need settings.update. The lists are read
-// with settings.view too; list changes need lists.update. People with lists.review only
-// (migration 30) see the Lists tab alone, with the review of values added from forms.
+// with settings.view too; list changes need lists.update. The Marketing Director
+// (lists.update_marketing, migration 32) sees the Lists tab alone, with the marketing lists, and
+// can change those.
 export default function SettingsPage({ searchParams }: PageProps<"/admin/settings">) {
   return (
     <>
@@ -85,12 +85,11 @@ async function Content({
 }: {
   searchParams: PageProps<"/admin/settings">["searchParams"];
 }) {
-  const [canView, canReview, canUpdateLists] = await Promise.all([
+  const [canView, canMarketing] = await Promise.all([
     can("settings.view"),
-    can("lists.review"),
-    can("lists.update"),
+    can("lists.update_marketing"),
   ]);
-  if (!canView && !canReview) return <NoAccess />;
+  if (!canView && !canMarketing) return <NoAccess />;
   const params = await searchParams;
   const tab: Tab = params.tab === "lists" || !canView ? "lists" : "settings";
   const listParam = typeof params.list === "string" ? params.list : undefined;
@@ -102,7 +101,7 @@ async function Content({
         {tab === "settings" ? (
           <SettingsTab />
         ) : (
-          <ListsTab listParam={listParam} canReview={canReview || canUpdateLists} />
+          <ListsTab listParam={listParam} canMarketing={canMarketing} />
         )}
       </div>
     </div>
@@ -260,12 +259,15 @@ const LIST_ICONS: Record<string, LucideIcon> = {
   regions: MapPin,
 };
 
+/** The lists the Marketing Director can change (lists.update_marketing, migration 32). */
+const MARKETING_LISTS = new Set(["brands", "campaign_types", "channels", "industries", "regions"]);
+
 async function ListsTab({
   listParam,
-  canReview,
+  canMarketing,
 }: {
   listParam: string | undefined;
-  canReview: boolean;
+  canMarketing: boolean;
 }) {
   const [lists, canUpdate, canViewHistory] = await Promise.all([
     fetchLists(),
@@ -285,10 +287,6 @@ async function ListsTab({
   }
 
   const current = lists.find((l) => l.key === listParam) ?? lists[0];
-  const review = canReview ? await fetchListReview(current.key) : null;
-  const waiting = (key: string) =>
-    lists.find((l) => l.key === key)?.items.filter((i) => i.needs_review && i.status === "active")
-      .length ?? 0;
 
   return (
     <div className="grid gap-4 md:grid-cols-[14rem_minmax(0,1fr)] md:items-start">
@@ -311,12 +309,6 @@ async function ListsTab({
                 >
                   <Icon aria-hidden="true" className="size-4 shrink-0" />
                   <span className="whitespace-nowrap md:flex-1">{l.name}</span>
-                  {canReview && waiting(l.key) > 0 && (
-                    <span className="rounded-full bg-status-warn/20 px-1.5 text-[11px] font-semibold text-ink">
-                      {waiting(l.key)} new
-                      <span className="sr-only"> to review</span>
-                    </span>
-                  )}
                   <span
                     className={`text-[12px] tabular-nums ${selected ? "text-brand-hover" : "text-muted"}`}
                   >
@@ -331,17 +323,12 @@ async function ListsTab({
         </ul>
       </nav>
 
-      <div className="min-w-0 space-y-4">
-        {review?.mergeable && (
-          <ListReviewPanel key={`review-${current.key}`} list={current} review={review} />
-        )}
-        <ListItemsPanel
-          key={`items-${current.key}`}
-          list={current}
-          canUpdate={canUpdate}
-          historyHref={canViewHistory ? "/admin/change-history?event=lists" : null}
-        />
-      </div>
+      <ListItemsPanel
+        key={current.key}
+        list={current}
+        canUpdate={canUpdate || (canMarketing && MARKETING_LISTS.has(current.key))}
+        historyHref={canViewHistory ? "/admin/change-history?event=lists" : null}
+      />
     </div>
   );
 }

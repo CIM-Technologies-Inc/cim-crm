@@ -308,11 +308,10 @@ function CampaignForm({
               <SingleValuePicker
                 id={p.id}
                 name={p.name}
-                listKey="brands"
                 noun="brand"
                 choices={options.brands}
                 current={campaign.brand}
-                placeholder="Type to find or add a brand"
+                placeholder="Type to find a brand"
                 describedBy={p["aria-describedby"]}
                 invalid={p["aria-invalid"]}
                 onChanged={() => setDirty(true)}
@@ -324,11 +323,10 @@ function CampaignForm({
               <SingleValuePicker
                 id={p.id}
                 name={p.name}
-                listKey="campaign_types"
                 noun="campaign type"
                 choices={options.campaignTypes}
                 current={campaign.campaign_type}
-                placeholder="Type to find or add a type"
+                placeholder="Type to find a type"
                 describedBy={p["aria-describedby"]}
                 invalid={p["aria-invalid"]}
                 onChanged={() => setDirty(true)}
@@ -461,7 +459,6 @@ function CampaignForm({
         <Card title="Channels, industries and regions">
           <ChipPicker
             {...field("channel_ids", "Channels")}
-            listKey="channels"
             noun="channel"
             choices={options.channels}
             selected={campaign.channels}
@@ -469,7 +466,6 @@ function CampaignForm({
           />
           <ChipPicker
             {...field("industry_ids", "Industries")}
-            listKey="industries"
             noun="industry"
             choices={options.industries}
             selected={campaign.industries}
@@ -477,7 +473,6 @@ function CampaignForm({
           />
           <ChipPicker
             {...field("region_ids", "Regions")}
-            listKey="regions"
             noun="region"
             choices={options.regions}
             selected={campaign.regions}
@@ -666,14 +661,12 @@ function ChoiceSelect({
 
 /**
  * Picks items from one list: the chosen ones show as tags with a remove button, and a
- * search box adds more, or adds a new value (migration 30). Short, however long the list. A
- * chosen item that has since been retired stays, marked; it can be removed but not added
- * again.
+ * search box adds more (type to find). Short, however long the list. A chosen item that has
+ * since been retired stays, marked; it can be removed but not added again.
  */
 function ChipPicker({
   label,
   name,
-  listKey,
   noun,
   hint,
   error,
@@ -684,7 +677,6 @@ function ChipPicker({
 }: {
   label: string;
   name: string;
-  listKey: string;
   noun: string;
   hint?: string;
   error?: string;
@@ -696,12 +688,11 @@ function ChipPicker({
 }) {
   const id = campaignFieldId(name);
   const [picked, setPicked] = useState(() => selected.map((s) => s.id));
-  const [allChoices, setAllChoices] = useState(choices);
   const names = new Map<string, { name: string; retired: boolean }>([
     ...selected.map((s) => [s.id, { name: s.name, retired: true }] as const),
-    ...allChoices.map((c) => [c.id, { name: c.name, retired: false }] as const),
+    ...choices.map((c) => [c.id, { name: c.name, retired: false }] as const),
   ]);
-  const left = allChoices.filter((c) => !picked.includes(c.id));
+  const left = choices.filter((c) => !picked.includes(c.id));
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null]
     .filter(Boolean)
     .join(" ");
@@ -748,19 +739,21 @@ function ChipPicker({
           })}
         </ul>
       )}
-      <ValueSearch
-        listKey={listKey}
-        noun={noun}
-        choices={left}
-        placeholder={picked.length > 0 ? `Add another ${noun}…` : `Type to find or add a ${noun}`}
-        onPick={(item) => {
-          setPicked((p) => (p.includes(item.id) ? p : [...p, item.id]));
-          onChanged();
-        }}
-        onAdded={(c) =>
-          setAllChoices((prev) => (prev.some((x) => x.id === c.id) ? prev : [...prev, c]))
-        }
-      />
+      {choices.length === 0 && picked.length === 0 ? (
+        <p className="text-sm text-muted">None yet: added on Settings &amp; Lists.</p>
+      ) : (
+        left.length > 0 && (
+          <ValueSearch
+            noun={noun}
+            choices={left}
+            placeholder={picked.length > 0 ? `Add another ${noun}…` : `Type to find a ${noun}`}
+            onPick={(item) => {
+              setPicked((p) => (p.includes(item.id) ? p : [...p, item.id]));
+              onChanged();
+            }}
+          />
+        )
+      )}
       <FieldError id={`${id}-error`} error={error} />
     </fieldset>
   );

@@ -100,8 +100,8 @@ test("Roles editor", async (tt) => {
   await ok("Every permission has a label", r[0].n === 0, r);
   r = await grants(ADMIN);
   await ok(
-    "Administrator has roles.update (12 permissions, lists.review since migration 30)",
-    r.length === 12 && r.includes("roles.update"),
+    "Administrator has roles.update (11 permissions; lists.review removed by migration 32)",
+    r.length === 11 && r.includes("roles.update"),
     r,
   );
   r = await grants(await roleId("management"));
@@ -154,7 +154,7 @@ test("Roles editor", async (tt) => {
 
   r = await as(A, `select public.create_role('Deputy Admin', null, '${ADMIN}')`);
   const DEPUTY = one(r);
-  await ok("Copy a role's permissions", (await grants(DEPUTY)).length === 12, await grants(DEPUTY));
+  await ok("Copy a role's permissions", (await grants(DEPUTY)).length === 11, await grants(DEPUTY));
   await ok(
     "Copied role in the history",
     (await lastAudit(DEPUTY))?.detail === "Deputy Admin, copied from Administrator",

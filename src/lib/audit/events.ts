@@ -49,7 +49,8 @@ export const EVENT_GROUPS = [
       { key: "list_item.updated", label: "List item changed" },
       { key: "list_item.retired", label: "List item retired" },
       { key: "list_item.restored", label: "List item restored" },
-      { key: "list_item.kept", label: "List item kept after review" },
+      { key: "list_item.deleted", label: "List item deleted" },
+      { key: "list_item.kept", label: "Suggested value approved" },
       { key: "list_item.merged", label: "List items merged" },
       { key: "list_item.marked_distinct", label: "List items marked not the same" },
     ],
@@ -65,6 +66,7 @@ export const EVENT_GROUPS = [
       { key: "role.permissions_restored", label: "Role permissions restored" },
       { key: "role.retired", label: "Role retired" },
       { key: "role.restored", label: "Role restored" },
+      { key: "role.deleted", label: "Role deleted" },
     ],
   },
   {
