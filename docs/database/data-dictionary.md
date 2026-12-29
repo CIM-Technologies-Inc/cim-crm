@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Scope | §1–§9: the base-system tables in the `public` schema (full detail), plus the parts of `auth.users` and `auth.sessions` CIM CRM relies on. §10: **DRAFT** future entities, purpose and key fields only. §11: Settings & Lists (built). §12: Role editing (built). §13: Campaigns (built). §14: Change History speed safeguards (built). §15: User position (built). §16: List values from forms and review (built) |
-| Status | **v4 (2026-12-18). Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`). v4 adds §11 Settings & Lists (migration 19, built ahead of kickoff §4.2 by the product owner's decision, OD-45), the functions from migrations 14–19 (§8), the new change-history events (§7.1) and `auth.sessions` (§1). The v4 additions need the team's review. **v5 (2026-12-23)** adds §13 Campaigns (migrations 23, 24 and 26), the campaign change-history events (§7.1) and §14 the Change History speed safeguards (migration 25); they need the team's review. **v6 (2026-12-28)** adds the user's position (migration 27): the `profiles.position` column (§2), its functions (§8), events (§7.1) and §15; it needs the team's review. **v7 (2026-12-28)** adds spend against budget (migration 28): §13.7 `campaign_expenses`, the Expense categories list, the cost functions and events; it needs the team's review. **v8 (2026-12-28)** adds channel results (migration 29): §13.8 `campaign_channel_results`, `save_campaign_results`, the rates worked out by the database and the results events; it needs the team's review. **v9 (2026-12-28)** adds §16 list values typed in from forms and their review (migration 30), the `lists.review` permission and the new list events; it needs the team's review. **v10 (2026-12-28)**: values from forms become suggestions for everyone but list owners (migration 31, §16). **v11 (2026-12-28)**: values from forms, suggestions and review removed; the Marketing Director keeps the marketing lists; retired values deleted once by a data patch (migration 32, §16). **v12 (2026-12-29)**: Reasons joins the marketing lists (migration 33, §16). **v13 (2026-12-29)** adds tracking links (migration 34): §13.9 `campaign_links`, the Link mediums list, the link functions and events; it needs the team's review |
+| Status | **v4 (2026-12-18). Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`). v4 adds §11 Settings & Lists (migration 19, built ahead of kickoff §4.2 by the product owner's decision, OD-45), the functions from migrations 14–19 (§8), the new change-history events (§7.1) and `auth.sessions` (§1). The v4 additions need the team's review. **v5 (2026-12-23)** adds §13 Campaigns (migrations 23, 24 and 26), the campaign change-history events (§7.1) and §14 the Change History speed safeguards (migration 25); they need the team's review. **v6 (2026-12-28)** adds the user's position (migration 27): the `profiles.position` column (§2), its functions (§8), events (§7.1) and §15; it needs the team's review. **v7 (2026-12-28)** adds spend against budget (migration 28): §13.7 `campaign_expenses`, the Expense categories list, the cost functions and events; it needs the team's review. **v8 (2026-12-28)** adds channel results (migration 29): §13.8 `campaign_channel_results`, `save_campaign_results`, the rates worked out by the database and the results events; it needs the team's review. **v9 (2026-12-28)** adds §16 list values typed in from forms and their review (migration 30), the `lists.review` permission and the new list events; it needs the team's review. **v10 (2026-12-28)**: values from forms become suggestions for everyone but list owners (migration 31, §16). **v11 (2026-12-28)**: values from forms, suggestions and review removed; the Marketing Director keeps the marketing lists; retired values deleted once by a data patch (migration 32, §16). **v12 (2026-12-29)**: Reasons joins the marketing lists (migration 33, §16). **v13 (2026-12-29)** adds tracking links (migration 34): §13.9 `campaign_links`, the Link mediums list, the link functions and events; it needs the team's review. **v14 (2026-12-29)** adds duplicating and templates (migration 35): §13.10, `campaigns.duplicate`, the template tables, functions and events; it needs the team's review |
 | Database | Supabase PostgreSQL |
 | Conventions | snake_case table and column names (kickoff §5.1); UUID primary keys from `gen_random_uuid()`; all timestamps `timestamptz` in UTC, shown in Asia/Manila (company-standards §4); `created_at` / `updated_at` maintained by a shared `set_updated_at()` trigger |
 
@@ -159,7 +159,7 @@ Immutability: ERD D11. **Never stored:** passwords (temporary or own), tokens, r
 | `role.permissions_changed` / `role.permissions_restored` | user | A role's permissions were set on screen, or put back from its history | `set_role_permissions` / `restore_role_permissions` | the full permission keys from/to; the detail lists what was added and removed |
 | `role.retired` / `role.restored` | user | A role was retired or brought back | `retire_role` / `restore_role` | the role's name |
 | `role.deleted` | system | A retired role was deleted by a data patch (2026-12-28; read since migration 32) | data patch | the name it had |
-| `campaign.created` | user | A campaign was created as a draft (migration 23). `resource_type = 'campaign'` | `create_campaign` | code and name |
+| `campaign.created` | user | A campaign was created as a draft (migration 23); since migration 35 also by duplicating (`duplicated_from`: the source code) or from a template (`template`: its name). `resource_type = 'campaign'` | `create_campaign` | code and name |
 | `campaign.updated` | user | Campaign fields were changed and saved | `update_campaign` | which fields changed (for example "brand, campaign type"). **Budget amounts are never written to the change history**, only that the budget changed |
 | `campaign.submitted` | user | A draft was sent for approval | `submit_campaign` | status from/to |
 | `campaign.approved` / `campaign.rejected` | user | The Director approved a waiting campaign, or rejected it back to draft with a reason. Also `campaign.approved` when a campaign is **approved on submission** (decision B, or a budget below the approval threshold), with that reason as the note | `decide_campaign` / `submit_campaign` | status from/to and the note or reason |
@@ -167,6 +167,7 @@ Immutability: ERD D11. **Never stored:** passwords (temporary or own), tokens, r
 | `campaign.expense_added` / `campaign.expense_paid` / `campaign.expense_voided` | user | A cost was recorded, a committed cost marked as paid, or a cost voided with a reason (migration 28) | `add_campaign_expense` / `mark_campaign_expense_paid` / `void_campaign_expense` | category name and kind (committed or actual); the reason when voided. **Never the amount or the description** |
 | `campaign.results_saved` / `campaign.results_removed` | user | One channel's figures for one month were saved (added or changed), or removed by emptying every figure (migration 29) | `save_campaign_results` | channel name, month (YYYY-MM) and each figure that changed, from/to (counts, not money) |
 | `campaign.link_created` / `campaign.link_retired` / `campaign.link_restored` | user | A tracking link was created, retired or restored (migration 34) | `create_campaign_link` / `set_campaign_link_retired` | the label and channel; the medium when created; `metadata.link_id` |
+| `campaign.template_created` / `_updated` / `_retired` / `_restored` | user | A campaign template was saved from a campaign, renamed or described, retired or restored (migration 35). `resource_type = 'campaign_template'`; Campaigns filter | `save_campaign_as_template` / `update_campaign_template` / `set_campaign_template_retired` | the name (from/to when renamed), the source campaign code when saved; `description` from/to |
 | `campaign.cancelled` | user | A campaign was cancelled with a reason | `cancel_campaign` | status from/to and the reason |
 
 Password events written by the trigger cannot be skipped. A user who changes their password directly through the Auth API, outside our pages, is still recorded and still has the flag cleared. Failed sign-ins are not copied into `audit_logs`; Supabase Auth keeps its own logs (OD-14).
@@ -471,7 +472,7 @@ Roles & Permissions became editable on 2026-12-21 (OD-2, ERD D20). No new tables
 
 ---
 
-## 13. Campaigns (built, migrations 23, 24, 26, 28, 29 and 34)
+## 13. Campaigns (built, migrations 23, 24, 26, 28, 29, 34 and 35)
 
 The first slice of M2 (tracker M2-1 to M2-3), built on 2026-12-22 from the Marketing requirements of 2026-12-21 and the product owner's decisions (OD-48; OD-33, OD-34 and OD-35 interim). **Clients have no direct access to the three tables:** RLS is on with no policies and no grants, and every read and write goes through the functions in §13.5, which check the caller's permissions and leave out budgets they may not see. Campaigns are never deleted: they end as closed or cancelled.
 
@@ -683,6 +684,49 @@ A campaign's **tracking links**: the destination address with UTM tags, one link
 | `private.utm_slug`, `private.url_encode`, `private.campaign_link_url`, `private.campaign_link_for_change` | Not granted to clients. A tag value; percent-encoding; the finished address; a link and its campaign, locked, with the access and status checks |
 
 **Link mediums** (new list, kept by the Marketing Director, §16): Social (unpaid posts) `social`, Paid social `paid_social`, Paid search `cpc`, Email `email`, Display ads `display`, Referral `referral`, QR code `qr`. The code is the tag.
+
+### 13.10 Duplicating and templates (migration 35)
+
+**Duplicate a campaign** (`duplicate_campaign`): a new draft from any campaign the caller can see, in any status, owned by the caller. Copies the brand, type, objective, target audience, channels, industries, regions and targets, and the budget and currency when the caller can see that campaign's budget. **Not copied:** dates (set for the new run), costs, channel results, tracking links, the timeline, notes and the review. Retired list values are left off and named in the result. Needs `campaigns.duplicate` and `campaigns.create`.
+
+#### `campaign_templates`
+
+A reusable starting point: no dates, budget or owner. RLS on, no policies, no grants (ERD D29).
+
+| Column | Type | Null | Default | Rules |
+|---|---|---|---|---|
+| `id` | uuid | NN | `gen_random_uuid()` | **PK** |
+| `name` | text | NN | (none) | 1 to 100 characters, trimmed. **UK** on `lower(name)`, retired templates included |
+| `description` | text | null | (none) | Up to 500 characters |
+| `brand_list` / `brand_id` | text / uuid | NN / null | `'brands'` | **FK →** `list_items (list_key, id)` |
+| `type_list` / `campaign_type_id` | text / uuid | NN / null | `'campaign_types'` | **FK →** `list_items (list_key, id)` |
+| `objective`, `target_audience` | text | null | (none) | As on `campaigns` (2,000 and 1,000 characters) |
+| `target_leads`, `target_mqls`, `target_sqls`, `target_won_deals`, `target_revenue` | integer / numeric(14,2) | null | (none) | 0 or more |
+| `source_code` | text | null | (none) | The campaign it was saved from, for reference |
+| `status` | text | NN | `'active'` | `active` or `retired`. Never deleted |
+| `created_at` / `created_by`, `updated_at` / `updated_by` | timestamptz / uuid | NN | `now()` | |
+| `retired_at` / `retired_by` | timestamptz / uuid | null | (none) | Set together while retired |
+
+#### `campaign_template_list_items`
+
+| Column | Type | Null | Rules |
+|---|---|---|---|
+| `template_id` | uuid | NN | **PK** part; **FK →** `campaign_templates.id` |
+| `list_key` | text | NN | `channels`, `industries` or `regions` |
+| `item_id` | uuid | NN | **PK** part; **FK →** `list_items (list_key, id)` |
+
+| Function | Purpose |
+|---|---|
+| `duplicate_campaign(p_campaign_id, p_name, p_request_id)` | Returns `{ id, code, dropped }`. Writes `campaign.created` with `duplicated_from` |
+| `save_campaign_as_template(p_campaign_id, p_name, p_description, p_request_id)` | `campaigns.duplicate`. Returns `{ id, dropped }`; `23505` when the name is taken (a retired one: restore it). Writes `campaign.template_created` |
+| `update_campaign_template(p_template_id, p_name, p_description, p_request_id)` | Rename and description; false when nothing changed. Writes `campaign.template_updated` |
+| `set_campaign_template_retired(p_template_id, p_retired, p_request_id)` | Retire or restore; false when it already was. Writes `campaign.template_retired` / `_restored` |
+| `list_campaign_templates(p_include_retired)` | Active templates for `campaigns.create`; retired ones too for `campaigns.duplicate` |
+| `create_campaign_from_template(p_template_id, p_fields, p_request_id)` | `campaigns.create`; `p_fields`: `name`, and `owner_id` with `campaigns.update`. Active templates only (`P0002` otherwise). Returns `{ id, code, dropped }`. Writes `campaign.created` with `template` |
+| `get_campaign` | Since migration 35 also returns `can.duplicate` |
+| `private.campaign_new_draft`, `campaign_new_name`, `campaign_template_name`, `campaign_copy_fields` | Not granted to clients |
+
+No template editor: to change a template's contents, save a new one from an updated campaign and retire the old one (product owner, 2026-12-29, OD-59).
 
 ---
 

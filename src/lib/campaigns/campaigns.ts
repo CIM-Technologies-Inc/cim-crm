@@ -1,4 +1,4 @@
-// Campaigns (migrations 23, 24, 28, 29 and 34): reads for the list, the campaign page and the form's
+// Campaigns (migrations 23, 24, 28, 29, 34 and 35): reads for the list, the campaign page and the form's
 // choices. Every read goes through a database function that checks the caller's campaign
 // permissions and leaves out budgets they may not see; the pages check first as well.
 import "server-only";
@@ -191,6 +191,8 @@ export interface CampaignDetail {
     record_results?: boolean;
     /** Create, retire and restore links: draft to approved, editor or owner/creator (migration 34). */
     manage_links?: boolean;
+    /** Duplicate this campaign and save it as a template: campaigns.duplicate (migration 35). */
+    duplicate?: boolean;
   };
 }
 
@@ -339,6 +341,42 @@ export async function fetchCampaignOptions(): Promise<CampaignOptions> {
     if (field) options[field].push({ id: row.id, name: row.name, code: row.code });
   }
   return options;
+}
+
+// ---------------------------------------------------------------------------------------
+// Templates (migration 35)
+// ---------------------------------------------------------------------------------------
+export interface CampaignTemplate {
+  id: string;
+  name: string;
+  description: string | null;
+  status: "active" | "retired";
+  brand_name: string | null;
+  type_name: string | null;
+  channel_names: string[];
+  source_code: string | null;
+  updated_at: string;
+  updated_by_name: string | null;
+  retired_at: string | null;
+  retired_by_name: string | null;
+}
+
+/**
+ * Active templates for everyone who can create campaigns; retired ones too when
+ * `includeRetired` and the caller keeps templates. Null when they could not be loaded.
+ */
+export async function fetchCampaignTemplates(
+  includeRetired = false,
+): Promise<CampaignTemplate[] | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("list_campaign_templates", {
+    p_include_retired: includeRetired,
+  });
+  if (error) {
+    console.error("list_campaign_templates failed:", error.code);
+    return null;
+  }
+  return (data ?? []) as CampaignTemplate[];
 }
 
 /** People who can own a campaign (needs campaigns.update). */

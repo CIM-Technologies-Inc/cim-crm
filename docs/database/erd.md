@@ -10,6 +10,7 @@
 
 ### Changes after v4 (2026-12-28)
 
+- Migration 35 adds **templates**: `campaign_templates`, `campaign_template_list_items` (D29), and duplicating a campaign. This addition needs the team's review.
 - Migration 34 adds **tracking links**: `campaign_links` (D28) and the Link mediums list. This addition needs the team's review.
 - Migration 30 added **list values from forms and their review**: `list_items.needs_review` and `merged_into`, `list_item_aliases`, `list_item_distinct_pairs` (D27). **Migration 32 removed them again** (D27): the Marketing Director keeps the marketing lists.
 - Migration 29 adds **channel results**: `campaign_channel_results` (D26). This addition needs the team's review.
@@ -70,6 +71,8 @@ erDiagram
     LIST_ITEMS ||--o{ CAMPAIGN_CHANNEL_RESULTS : "channel"
     CAMPAIGNS ||--o{ CAMPAIGN_LINKS : "tracking links"
     LIST_ITEMS ||--o{ CAMPAIGN_LINKS : "channel, medium"
+    CAMPAIGN_TEMPLATES ||--o{ CAMPAIGN_TEMPLATE_LIST_ITEMS : "channels, industries, regions"
+    LIST_ITEMS ||--o{ CAMPAIGN_TEMPLATES : "brand, type"
     PROFILES |o--o{ CAMPAIGN_STATUS_CHANGES : "changed by"
 
     AUTH_USERS {
@@ -284,6 +287,26 @@ erDiagram
         text status "active | retired"
         uuid created_by FK
     }
+
+    CAMPAIGN_TEMPLATES {
+        uuid id PK
+        text name UK "case ignored"
+        text description
+        uuid brand_id FK
+        uuid campaign_type_id FK
+        text objective
+        text target_audience
+        int target_leads
+        numeric target_revenue
+        text source_code
+        text status "active | retired"
+    }
+
+    CAMPAIGN_TEMPLATE_LIST_ITEMS {
+        uuid template_id PK, FK
+        text list_key "channels | industries | regions"
+        uuid item_id PK, FK
+    }
 ```
 
 The diagram leaves the other `*_by` audit columns unlinked so it stays readable. All of them reference `profiles.id`. See the data dictionary.
@@ -320,6 +343,7 @@ The diagram leaves the other `*_by` audit columns unlinked so it stays readable.
 | D26 | **Channel results are rows of `campaign_channel_results`, one per campaign, channel and month, with five optional counts.** Rates are not stored: the database works them out when the campaign is read, so they always match the figures and a change of formula (for example engagement rate on impressions) needs no data change. Typed in by hand until integrations are decided. | Proposal M2 and §4.2; discussion point 16 still open; product owner 2026-12-28 (OD-55) |
 | D27 | **Superseded by migration 32.** Migrations 30 and 31 made values typed on a form list items marked `needs_review`, merged duplicates and remembered other names. Migration 32 removed this: values are added only on Settings & Lists (Administrator: every list; Marketing Director: Brands, Campaign types, Channels, Industries, Regions). **Retire stays the rule; nothing is deleted on screen.** Retired values and roles nothing used were deleted once by a data patch (2026-12-28), with a system change-history entry naming each. | Marketing team's request 2026-12-28; product owner the same day (OD-57) |
 | D28 | **Tracking links are rows of `campaign_links`, with the tags made and stored by the database.** Source comes from the channel (its code, or its name), medium from the Link mediums list, campaign from the campaign code and content from the label, so reports group the same way every time and nobody types a tag. The tags are stored as made, so a link already in an ad does not change when a channel or medium is renamed. Links are retired, never deleted, because leads will point to them. | Proposal M2 and M3; product owner 2026-12-29 (OD-58) |
+| D29 | **Templates are their own table, `campaign_templates`, not campaigns with a flag.** A template has no dates, budget, owner or status flow, so keeping it apart keeps campaign reports and rules clean. It holds no budget amount because everyone who creates campaigns uses templates. Duplicating copies into a new `campaigns` row and needs no table. | Proposal M2; Marketing requirements (only the Director and Manager copy campaigns); product owner 2026-12-29 (OD-59) |
 
 ## 3. What is deliberately not here
 

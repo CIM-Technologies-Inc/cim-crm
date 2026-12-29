@@ -41,8 +41,9 @@ import {
   formatMoney,
   missingForSubmit,
 } from "@/lib/campaigns/format";
-import type { CampaignDetail, NamedItem } from "@/lib/campaigns/campaigns";
+import type { CampaignDetail, CampaignTemplate, NamedItem } from "@/lib/campaigns/campaigns";
 
+import { DuplicateButton, SaveTemplateButton } from "./campaign-copy";
 import { useCampaignPageState } from "./campaign-page-state";
 
 const textareaClass = `${controlClass} h-auto sm:h-auto py-2 leading-relaxed`;
@@ -57,7 +58,9 @@ export function CampaignActions({
 }) {
   const { can } = campaign;
   const [message, setMessage] = useState<string | null>(null);
-  if (!message && !can.submit && !can.decide && !can.close && !can.cancel) return null;
+  if (!message && !can.submit && !can.decide && !can.close && !can.cancel && !can.duplicate) {
+    return null;
+  }
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
       {message && (
@@ -65,6 +68,8 @@ export function CampaignActions({
           {message}
         </p>
       )}
+      {can.duplicate && <SaveTemplateButton campaign={campaign} onDone={setMessage} />}
+      {can.duplicate && <DuplicateButton campaign={campaign} onDone={setMessage} />}
       {can.cancel && <CancelButton campaign={campaign} onDone={setMessage} />}
       {can.decide && <DecideButton campaign={campaign} approve={false} onDone={setMessage} />}
       {can.decide && <DecideButton campaign={campaign} approve onDone={setMessage} />}
@@ -396,7 +401,19 @@ function CancelButton({
 // ---------------------------------------------------------------------------------------
 // New campaign: a name, and an owner for people who may choose one.
 // ---------------------------------------------------------------------------------------
-export function NewCampaignForm({ owners, me }: { owners: NamedItem[]; me: string }) {
+export function NewCampaignForm({
+  owners,
+  me,
+  templates = [],
+  templateId = "",
+}: {
+  owners: NamedItem[];
+  me: string;
+  /** Active templates (migration 35); the form offers them when there are any. */
+  templates?: CampaignTemplate[];
+  /** The template to start from (from the Templates list's Use). */
+  templateId?: string;
+}) {
   const router = useRouter();
   const [state, action, pending] = useActionState(
     async (prev: CampaignActionState, formData: FormData) => {
@@ -407,8 +424,41 @@ export function NewCampaignForm({ owners, me }: { owners: NamedItem[]; me: strin
     {},
   );
   const ownerId = useId();
+  const templateFieldId = useId();
+  const [template, setTemplate] = useState(
+    templates.some((t) => t.id === templateId) ? templateId : "",
+  );
+  const chosen = templates.find((t) => t.id === template);
   return (
     <form action={action} noValidate className="max-w-xl space-y-5">
+      {templates.length > 0 && (
+        <div className="space-y-1.5">
+          <label htmlFor={templateFieldId} className="block text-sm font-medium text-ink">
+            Start from
+          </label>
+          <Select
+            id={templateFieldId}
+            name="template_id"
+            value={template}
+            onChange={(e) => setTemplate(e.target.value)}
+            aria-invalid={state.fieldErrors?.template_id ? true : undefined}
+            aria-describedby={`${templateFieldId}-hint${state.fieldErrors?.template_id ? ` ${templateFieldId}-error` : ""}`}
+          >
+            <option value="">A blank campaign</option>
+            {templates.map((t) => (
+              <option key={t.id} value={t.id}>
+                Template: {t.name}
+              </option>
+            ))}
+          </Select>
+          <p id={`${templateFieldId}-hint`} className="text-[13px] text-muted">
+            {chosen
+              ? `${chosen.description ? `${chosen.description} ` : ""}The template fills in its brand, type, objective, audience, channels and targets; you add the dates and the rest on the campaign's page.`
+              : "A template fills in the brand, type, objective, audience, channels and targets."}
+          </p>
+          <FieldError id={`${templateFieldId}-error`} error={state.fieldErrors?.template_id} />
+        </div>
+      )}
       {/* With only the name to fill in, no asterisk (one-field forms, form-fields.tsx). */}
       {owners.length > 0 && <RequiredLegend />}
       <InputField
@@ -637,6 +687,7 @@ export function TextAreaField({
   required,
   hideMark = false,
   maxLength = 1000,
+  defaultValue,
 }: {
   name: string;
   label: string;
@@ -645,6 +696,7 @@ export function TextAreaField({
   /** One-field forms: no asterisk, as every field is obviously needed. */
   hideMark?: boolean;
   maxLength?: number;
+  defaultValue?: string;
 }) {
   const id = useId();
   return (
@@ -659,6 +711,7 @@ export function TextAreaField({
         rows={3}
         required={required}
         maxLength={maxLength}
+        defaultValue={defaultValue}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
         className={textareaClass}

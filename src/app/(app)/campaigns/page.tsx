@@ -8,6 +8,7 @@ import {
   CampaignTable,
   CampaignToolbar,
 } from "@/components/campaigns/campaign-list";
+import { TemplateList } from "@/components/campaigns/campaign-copy";
 import { ContentLoading } from "@/components/shell/content-loading";
 import { NoAccess } from "@/components/shell/no-access";
 import { FILL, ListPage, PageBody, PageHeader } from "@/components/shell/page-header";
@@ -20,6 +21,7 @@ import {
   fetchCampaignList,
   fetchCampaignOptions,
   fetchCampaignOwners,
+  fetchCampaignTemplates,
   fetchWaitingCount,
   parseCampaignListQuery,
   type CampaignListQuery,
@@ -73,8 +75,40 @@ async function CampaignsContent({
 
   const canApprove = user.permissions.includes("campaigns.approve");
   const canFilterOwner = user.permissions.includes("campaigns.update");
-  const params = parseCampaignListQuery(await searchParams);
+  // Templates tab (migration 35): for people who keep templates.
+  const canTemplates = user.permissions.includes("campaigns.duplicate");
+  const raw = await searchParams;
+  const params = parseCampaignListQuery(raw);
   const query: CampaignListQuery = { ...params, waiting: canApprove && params.waiting };
+
+  if (canTemplates && raw.view === "templates") {
+    const [templates, waitingCount] = await Promise.all([
+      fetchCampaignTemplates(true),
+      canApprove ? fetchWaitingCount() : Promise.resolve(0),
+    ]);
+    return (
+      <div className={`space-y-4 ${FILL}`}>
+        <Tabs
+          query={query}
+          waitingCount={waitingCount}
+          canApprove={canApprove}
+          canTemplates
+          templates
+        />
+        {templates ? (
+          <TemplateList templates={templates} />
+        ) : (
+          <div role="alert" className="space-y-1 border-y border-line py-6">
+            <p className="font-medium text-danger-ink">The templates could not be loaded.</p>
+            <p className="text-sm text-muted">
+              Refresh the page to try again. If it keeps happening, tell the system administrator.
+            </p>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   const [options, owners, waitingCount] = await Promise.all([
     fetchCampaignOptions(),
     canFilterOwner ? fetchCampaignOwners() : Promise.resolve([]),
@@ -83,7 +117,15 @@ async function CampaignsContent({
 
   return (
     <div className={`space-y-4 ${FILL}`}>
-      {canApprove && <Tabs query={query} waitingCount={waitingCount} />}
+      {(canApprove || canTemplates) && (
+        <Tabs
+          query={query}
+          waitingCount={waitingCount}
+          canApprove={canApprove}
+          canTemplates={canTemplates}
+          templates={false}
+        />
+      )}
       <CampaignToolbar query={query} brands={options.brands} owners={owners} />
       {/* A new key per search shows the loading state while the next results load. */}
       <Suspense key={campaignListHref(query, {})} fallback={<ResultsLoading />}>
@@ -93,21 +135,41 @@ async function CampaignsContent({
   );
 }
 
-function Tabs({ query, waitingCount }: { query: CampaignListQuery; waitingCount: number }) {
+function Tabs({
+  query,
+  waitingCount,
+  canApprove,
+  canTemplates,
+  templates,
+}: {
+  query: CampaignListQuery;
+  waitingCount: number;
+  canApprove: boolean;
+  canTemplates: boolean;
+  /** The Templates tab is open. */
+  templates: boolean;
+}) {
+  const base = { ...query, status: null, page: 1 };
   const tabs = [
-    { waiting: false, label: "All campaigns" },
-    { waiting: true, label: `Waiting for my approval (${waitingCount})` },
+    {
+      label: "All campaigns",
+      href: campaignListHref(base, { waiting: false }),
+      active: !templates && !query.waiting,
+    },
+    ...(canApprove
+      ? [
+          {
+            label: `Waiting for my approval (${waitingCount})`,
+            href: campaignListHref(base, { waiting: true }),
+            active: !templates && query.waiting,
+          },
+        ]
+      : []),
+    ...(canTemplates
+      ? [{ label: "Templates", href: "/campaigns?view=templates", active: templates }]
+      : []),
   ];
-  return (
-    <TabLinks
-      label="Campaign views"
-      tabs={tabs.map((t) => ({
-        label: t.label,
-        href: campaignListHref({ ...query, status: null, page: 1 }, { waiting: t.waiting }),
-        active: t.waiting === query.waiting,
-      }))}
-    />
-  );
+  return <TabLinks label="Campaign views" tabs={tabs} />;
 }
 
 async function CampaignResults({ query }: { query: CampaignListQuery }) {

@@ -16,6 +16,7 @@
 | v10 change (2026-12-28) | **`lists.review` removed; `lists.update_marketing` added** for the Marketing Director (migration 32, OD-57): add, rename, retire and restore values in Brands, Campaign types, Channels, Industries and Regions. Nobody types new values on forms; the Manager has no list access |
 | v11 change (2026-12-29) | No new permissions or grants. **Reasons joins the marketing lists** (migration 33, product owner): the Marketing Director keeps Brands, Campaign types, Channels, Industries, Reasons and Regions; Currencies and Expense categories stay with the Administrator (they feed budgets and spend). Both list permissions now say which lists they cover |
 | v12 change (2026-12-29) | No new permissions. **Tracking links** (migration 34) follow channel results: anyone who can see a campaign sees its links; `campaigns.update`, or `campaigns.create` on a campaign one owns or created, creates, retires and restores them (draft to approved). **Link mediums** joins the marketing lists (`lists.update_marketing`) |
+| v13 change (2026-12-29) | **`campaigns.duplicate`** added (migration 35, OD-59): "Duplicate campaigns and keep templates", Marketing Director and Marketing Manager. Marketing requirements: Specialists, Associates and Interns cannot copy campaigns. Everyone with `campaigns.create` can start a campaign from a template. 21 permissions, 41 grants |
 
 ## 1. Permissions and what each one allows
 
@@ -41,6 +42,7 @@
 | `campaigns.manage_own_budget` | See and set the budget of campaigns they own or created | Campaign page |
 | `campaigns.approve` | Approve or reject campaigns waiting for approval; their own submissions are approved on submission | Campaigns › Waiting for my approval; campaign page |
 | `campaigns.close` | Close or cancel any campaign | Campaign page |
+| `campaigns.duplicate` | Duplicate any campaign they can see (budget copied only where they can see it), and save, rename, retire and restore campaign templates | Campaign page (Duplicate, Save as template); Campaigns › Templates |
 
 **Baseline for every active user, with no permission needed:** sign in and out, set own password (forced first change), reset own password by email, read own profile, own role and own permission list.
 **While `must_change_password` is true:** only the "Set your password" page, reading their own profile, and sign-out. Everything else is refused by the database (ERD D9).
@@ -73,6 +75,7 @@ Roles in screen order. Marketing Staff was retired by migration 20 (it grants no
 | `campaigns.manage_own_budget` | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | `campaigns.approve` | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `campaigns.close` | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `campaigns.duplicate` | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
 - **Administrator: confirmed** by kickoff §2.2 ("Seed full permissions for the Administrator only") and Proposal §13.1.
 - **Management: view only** in the admin area (users, roles, change history, settings), by the product owner's decision of 2026-12-21. The Marketing document gives Management "everything"; with today's permissions that would make Management a full Administrator, so each module adds Management's access when it is built.
@@ -110,6 +113,7 @@ Roles in screen order. Marketing Staff was retired by migration 20 (it grants no
 | A campaign's budget cannot change after approval, and budgets are hidden from people who may not see them | Marketing requirements; decision C | `update_campaign` refuses a budget change once approved; the read functions leave the budget out; budget amounts are never written to the change history |
 | Closed and cancelled campaigns cannot be changed; campaigns are never deleted | Marketing requirements | The campaign functions refuse changes; there is no delete function and no client access to the tables (ERD D23) |
 | Only the creator, or someone with `campaigns.close`, can close or cancel a campaign | Marketing requirements ("only the creator of the campaign, director and manager can close it") | `close_campaign` / `cancel_campaign` |
+| Only the Director and Manager copy campaigns and keep templates | Marketing requirements (Specialists, Associates and Interns "cannot … copy files or campaigns"); OD-59 | `duplicate_campaign`, `save_campaign_as_template`, `update_campaign_template`, `set_campaign_template_retired` require `campaigns.duplicate`. Templates hold no budget, because everyone who creates campaigns uses them |
 | Spend follows the budget rules: who can see a campaign's budget sees its costs; who can set its budget records, marks paid and voids costs, only while it is approved (no new permissions; Interns have none) | Marketing requirements; product owner 2026-12-28 | `get_campaign`, `list_campaigns`, `add_campaign_expense`, `mark_campaign_expense_paid`, `void_campaign_expense` (migration 28) |
 | Channel results: everyone who can see a campaign sees its results; `campaigns.update`, or `campaigns.create` on a campaign one owns or created (Interns included), enters them, only while it is approved. Cost per click and cost per lead only with budget access | Proposal M2; product owner 2026-12-28 (OD-55) | `get_campaign`, `save_campaign_results` (migration 29) |
 | The Administrator has no campaign permissions | Product owner 2026-12-28 (OD-56) | No `campaigns.*` grants; nobody can change their own role's permissions, so an Administrator cannot grant them to themselves |

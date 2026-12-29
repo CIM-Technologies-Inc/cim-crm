@@ -143,7 +143,7 @@ function readForm(formData: FormData): { fields: Fields; fieldErrors: Record<str
 // Actions
 // ---------------------------------------------------------------------------------------
 
-/** Create a draft from a name (and, for people who may choose one, an owner). */
+/** Create a draft from a name (and, for people who may choose one, an owner), blank or from a template. */
 export async function createCampaign(
   _prev: CampaignActionState,
   formData: FormData,
@@ -161,6 +161,30 @@ export async function createCampaign(
   }
 
   const supabase = await createClient();
+  // Starting from a template (migration 35): its fields are filled in by the database.
+  const template = text(formData, "template_id");
+  if (template) {
+    if (!isId(template))
+      return { fieldErrors: { template_id: "Choose a template from the list." } };
+    const { data, error } = await supabase.rpc("create_campaign_from_template", {
+      p_template_id: template,
+      p_fields: fields,
+      p_request_id: randomUUID(),
+    });
+    if (error) {
+      if (error.code === "P0002") {
+        return {
+          fieldErrors: {
+            template_id: "This template was just retired. Choose another, or start blank.",
+          },
+        };
+      }
+      return campaignError("create_campaign_from_template", error);
+    }
+    refresh();
+    return { done: "Campaign created.", campaignId: (data as { id: string }).id };
+  }
+
   const { data, error } = await supabase.rpc("create_campaign", {
     p_fields: fields,
     p_request_id: randomUUID(),
@@ -615,4 +639,141 @@ export async function setLinkRetired(
 
   refresh();
   return { done: retired ? "Link retired." : "Link restored." };
+}
+
+// ---------------------------------------------------------------------------------------
+// Duplicating and templates (migration 35). campaigns.duplicate is the Director's and the
+// Manager's; using a template needs campaigns.create. The database checks again.
+// ---------------------------------------------------------------------------------------
+const DUPLICATE_ROLES: PermissionKey[] = ["campaigns.duplicate"];
+
+function copyError(fn: string, error: { code: string; message: string }): CampaignActionState {
+  if (error.code === "22023" || error.code === "23505") {
+    const field = /description/i.test(error.message) ? "description" : "name";
+    return { fieldErrors: { [field]: `${error.message}.` } };
+  }
+  if (error.code === "P0002") {
+    return { error: "This campaign or template no longer exists, or you can no longer see it." };
+  }
+  return campaignError(fn, error);
+}
+
+/** "…; left off because retired: Webinar, TikTok." */
+function droppedNote(dropped: unknown): string {
+  const names = Array.isArray(dropped) ? (dropped as string[]) : [];
+  return names.length ? ` Left off because retired: ${names.join(", ")}.` : "";
+}
+
+/** Duplicate a campaign into a new draft owned by the caller. */
+export async function duplicateCampaign(
+  campaignId: string,
+  _prev: CampaignActionState,
+  formData: FormData,
+): Promise<CampaignActionState> {
+  const refused = await allowed(DUPLICATE_ROLES);
+  if (refused) return refused;
+  if (!isId(campaignId)) return { error: GONE };
+
+  const name = text(formData, "name").trim();
+  if (!name) return { fieldErrors: { name: "Enter a name for the copy." } };
+  if (name.length > 200) return { fieldErrors: { name: "Use 200 characters or fewer." } };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("duplicate_campaign", {
+    p_campaign_id: campaignId,
+    p_name: name,
+    p_request_id: randomUUID(),
+  });
+  if (error) return copyError("duplicate_campaign", error);
+
+  const result = data as { id: string; code: string; dropped: string[] };
+  refresh();
+  return {
+    done: `Duplicated as ${result.code}. Set its dates, then submit it.${droppedNote(result.dropped)}`,
+    campaignId: result.id,
+  };
+}
+
+/** Save a campaign as a template. */
+export async function saveAsTemplate(
+  campaignId: string,
+  _prev: CampaignActionState,
+  formData: FormData,
+): Promise<CampaignActionState> {
+  const refused = await allowed(DUPLICATE_ROLES);
+  if (refused) return refused;
+  if (!isId(campaignId)) return { error: GONE };
+
+  const name = text(formData, "name").trim();
+  const description = text(formData, "description").trim();
+  const fieldErrors: Record<string, string> = {};
+  if (!name) fieldErrors.name = "Enter a template name.";
+  else if (name.length > 100) fieldErrors.name = "Use 100 characters or fewer.";
+  if (description.length > 500) fieldErrors.description = "Use 500 characters or fewer.";
+  if (Object.keys(fieldErrors).length > 0) return { fieldErrors };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("save_campaign_as_template", {
+    p_campaign_id: campaignId,
+    p_name: name,
+    p_description: description || null,
+    p_request_id: randomUUID(),
+  });
+  if (error) return copyError("save_campaign_as_template", error);
+
+  refresh();
+  const dropped = (data as { dropped: string[] }).dropped;
+  return { done: `Saved as the template ${name}.${droppedNote(dropped)}` };
+}
+
+/** Rename a template and change its description. */
+export async function updateTemplate(
+  templateId: string,
+  _prev: CampaignActionState,
+  formData: FormData,
+): Promise<CampaignActionState> {
+  const refused = await allowed(DUPLICATE_ROLES);
+  if (refused) return refused;
+  if (!isId(templateId)) return { error: GONE };
+
+  const name = text(formData, "name").trim();
+  const description = text(formData, "description").trim();
+  const fieldErrors: Record<string, string> = {};
+  if (!name) fieldErrors.name = "Enter a template name.";
+  else if (name.length > 100) fieldErrors.name = "Use 100 characters or fewer.";
+  if (description.length > 500) fieldErrors.description = "Use 500 characters or fewer.";
+  if (Object.keys(fieldErrors).length > 0) return { fieldErrors };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("update_campaign_template", {
+    p_template_id: templateId,
+    p_name: name,
+    p_description: description || null,
+    p_request_id: randomUUID(),
+  });
+  if (error) return copyError("update_campaign_template", error);
+
+  refresh();
+  return { done: data ? "Template saved." : "Nothing changed." };
+}
+
+/** Retire a template (hidden from New campaign) or restore it. */
+export async function setTemplateRetired(
+  templateId: string,
+  retired: boolean,
+): Promise<CampaignActionState> {
+  const refused = await allowed(DUPLICATE_ROLES);
+  if (refused) return refused;
+  if (!isId(templateId)) return { error: GONE };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_campaign_template_retired", {
+    p_template_id: templateId,
+    p_retired: retired,
+    p_request_id: randomUUID(),
+  });
+  if (error) return copyError("set_campaign_template_retired", error);
+
+  refresh();
+  return { done: retired ? "Template retired." : "Template restored." };
 }

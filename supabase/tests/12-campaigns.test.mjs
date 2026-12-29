@@ -114,7 +114,11 @@ test("Campaigns", async (tt) => {
   let r = await q(
     `select key from public.permissions where module='campaigns' and label is not null order by key`,
   );
-  await ok("Eight campaign permissions, each with a label", r.length === 8, r);
+  await ok(
+    "Nine campaign permissions (campaigns.duplicate since migration 35), each with a label",
+    r.length === 9,
+    r,
+  );
   r = await q(`select r.key, string_agg(p.action, ',' order by p.action) a
     from public.role_permissions rp join public.roles r on r.id = rp.role_id
     join public.permissions p on p.id = rp.permission_id
@@ -127,10 +131,13 @@ test("Campaigns", async (tt) => {
         { key: "marketing_associate", a: "create,manage_own_budget,view" },
         {
           key: "marketing_director",
-          a: "approve,close,create,manage_own_budget,update,view,view_budgets",
+          a: "approve,close,create,duplicate,manage_own_budget,update,view,view_budgets",
         },
         { key: "marketing_intern", a: "create,view_own" },
-        { key: "marketing_manager", a: "close,create,manage_own_budget,update,view,view_budgets" },
+        {
+          key: "marketing_manager",
+          a: "close,create,duplicate,manage_own_budget,update,view,view_budgets",
+        },
         { key: "marketing_specialist", a: "create,manage_own_budget,view" },
       ]),
     r,

@@ -23,6 +23,7 @@ export const PERMISSION_KEYS = [
   "campaigns.manage_own_budget",
   "campaigns.approve",
   "campaigns.close",
+  "campaigns.duplicate",
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
