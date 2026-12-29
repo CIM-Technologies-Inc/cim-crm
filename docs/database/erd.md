@@ -10,6 +10,7 @@
 
 ### Changes after v4 (2026-12-28)
 
+- Migration 34 adds **tracking links**: `campaign_links` (D28) and the Link mediums list. This addition needs the team's review.
 - Migration 30 added **list values from forms and their review**: `list_items.needs_review` and `merged_into`, `list_item_aliases`, `list_item_distinct_pairs` (D27). **Migration 32 removed them again** (D27): the Marketing Director keeps the marketing lists.
 - Migration 29 adds **channel results**: `campaign_channel_results` (D26). This addition needs the team's review.
 - Migration 28 adds **spend against budget**: `campaign_expenses` (D25) and the Expense categories list. This addition needs the team's review.
@@ -67,6 +68,8 @@ erDiagram
     PROFILES ||--o{ CAMPAIGN_EXPENSES : "recorded by"
     CAMPAIGNS ||--o{ CAMPAIGN_CHANNEL_RESULTS : "results"
     LIST_ITEMS ||--o{ CAMPAIGN_CHANNEL_RESULTS : "channel"
+    CAMPAIGNS ||--o{ CAMPAIGN_LINKS : "tracking links"
+    LIST_ITEMS ||--o{ CAMPAIGN_LINKS : "channel, medium"
     PROFILES |o--o{ CAMPAIGN_STATUS_CHANGES : "changed by"
 
     AUTH_USERS {
@@ -264,6 +267,23 @@ erDiagram
         int registrations
         uuid updated_by FK
     }
+
+    CAMPAIGN_LINKS {
+        uuid id PK
+        uuid campaign_id FK
+        text label
+        uuid channel_id FK "channels item"
+        uuid medium_id FK "link_mediums item"
+        text destination "https://"
+        text utm_source
+        text utm_medium
+        text utm_campaign
+        text utm_content "UK with campaign, source, medium"
+        text utm_term "null"
+        text url "finished address"
+        text status "active | retired"
+        uuid created_by FK
+    }
 ```
 
 The diagram leaves the other `*_by` audit columns unlinked so it stays readable. All of them reference `profiles.id`. See the data dictionary.
@@ -299,6 +319,7 @@ The diagram leaves the other `*_by` audit columns unlinked so it stays readable.
 | D25 | **Costs are rows of `campaign_expenses`, committed or actual, never deleted.** A committed cost is marked as paid (it becomes actual) instead of being entered again, so nothing is counted twice; a mistake is voided with a reason and stays listed. Seeing and recording costs follow the campaign's budget rules (D23) with no new permissions, and only while the campaign is approved. The review's actual spend at close is the total of the actual costs. Amounts and descriptions are never written to the change history. | The Marketing requirements (spend in the review, the 90% alert, budget utilization) and the proposal (committed and actual costs, expense categories). Totals come from the rows, so there is no stored total to drift (data dictionary §13.7) |
 | D26 | **Channel results are rows of `campaign_channel_results`, one per campaign, channel and month, with five optional counts.** Rates are not stored: the database works them out when the campaign is read, so they always match the figures and a change of formula (for example engagement rate on impressions) needs no data change. Typed in by hand until integrations are decided. | Proposal M2 and §4.2; discussion point 16 still open; product owner 2026-12-28 (OD-55) |
 | D27 | **Superseded by migration 32.** Migrations 30 and 31 made values typed on a form list items marked `needs_review`, merged duplicates and remembered other names. Migration 32 removed this: values are added only on Settings & Lists (Administrator: every list; Marketing Director: Brands, Campaign types, Channels, Industries, Regions). **Retire stays the rule; nothing is deleted on screen.** Retired values and roles nothing used were deleted once by a data patch (2026-12-28), with a system change-history entry naming each. | Marketing team's request 2026-12-28; product owner the same day (OD-57) |
+| D28 | **Tracking links are rows of `campaign_links`, with the tags made and stored by the database.** Source comes from the channel (its code, or its name), medium from the Link mediums list, campaign from the campaign code and content from the label, so reports group the same way every time and nobody types a tag. The tags are stored as made, so a link already in an ad does not change when a channel or medium is renamed. Links are retired, never deleted, because leads will point to them. | Proposal M2 and M3; product owner 2026-12-29 (OD-58) |
 
 ## 3. What is deliberately not here
 

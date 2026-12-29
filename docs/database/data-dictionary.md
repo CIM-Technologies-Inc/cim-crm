@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Scope | §1–§9: the base-system tables in the `public` schema (full detail), plus the parts of `auth.users` and `auth.sessions` CIM CRM relies on. §10: **DRAFT** future entities, purpose and key fields only. §11: Settings & Lists (built). §12: Role editing (built). §13: Campaigns (built). §14: Change History speed safeguards (built). §15: User position (built). §16: List values from forms and review (built) |
-| Status | **v4 (2026-12-18). Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`). v4 adds §11 Settings & Lists (migration 19, built ahead of kickoff §4.2 by the product owner's decision, OD-45), the functions from migrations 14–19 (§8), the new change-history events (§7.1) and `auth.sessions` (§1). The v4 additions need the team's review. **v5 (2026-12-23)** adds §13 Campaigns (migrations 23, 24 and 26), the campaign change-history events (§7.1) and §14 the Change History speed safeguards (migration 25); they need the team's review. **v6 (2026-12-28)** adds the user's position (migration 27): the `profiles.position` column (§2), its functions (§8), events (§7.1) and §15; it needs the team's review. **v7 (2026-12-28)** adds spend against budget (migration 28): §13.7 `campaign_expenses`, the Expense categories list, the cost functions and events; it needs the team's review. **v8 (2026-12-28)** adds channel results (migration 29): §13.8 `campaign_channel_results`, `save_campaign_results`, the rates worked out by the database and the results events; it needs the team's review. **v9 (2026-12-28)** adds §16 list values typed in from forms and their review (migration 30), the `lists.review` permission and the new list events; it needs the team's review. **v10 (2026-12-28)**: values from forms become suggestions for everyone but list owners (migration 31, §16). **v11 (2026-12-28)**: values from forms, suggestions and review removed; the Marketing Director keeps the marketing lists; retired values deleted once by a data patch (migration 32, §16). **v12 (2026-12-29)**: Reasons joins the marketing lists (migration 33, §16) |
+| Status | **v4 (2026-12-18). Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`). v4 adds §11 Settings & Lists (migration 19, built ahead of kickoff §4.2 by the product owner's decision, OD-45), the functions from migrations 14–19 (§8), the new change-history events (§7.1) and `auth.sessions` (§1). The v4 additions need the team's review. **v5 (2026-12-23)** adds §13 Campaigns (migrations 23, 24 and 26), the campaign change-history events (§7.1) and §14 the Change History speed safeguards (migration 25); they need the team's review. **v6 (2026-12-28)** adds the user's position (migration 27): the `profiles.position` column (§2), its functions (§8), events (§7.1) and §15; it needs the team's review. **v7 (2026-12-28)** adds spend against budget (migration 28): §13.7 `campaign_expenses`, the Expense categories list, the cost functions and events; it needs the team's review. **v8 (2026-12-28)** adds channel results (migration 29): §13.8 `campaign_channel_results`, `save_campaign_results`, the rates worked out by the database and the results events; it needs the team's review. **v9 (2026-12-28)** adds §16 list values typed in from forms and their review (migration 30), the `lists.review` permission and the new list events; it needs the team's review. **v10 (2026-12-28)**: values from forms become suggestions for everyone but list owners (migration 31, §16). **v11 (2026-12-28)**: values from forms, suggestions and review removed; the Marketing Director keeps the marketing lists; retired values deleted once by a data patch (migration 32, §16). **v12 (2026-12-29)**: Reasons joins the marketing lists (migration 33, §16). **v13 (2026-12-29)** adds tracking links (migration 34): §13.9 `campaign_links`, the Link mediums list, the link functions and events; it needs the team's review |
 | Database | Supabase PostgreSQL |
 | Conventions | snake_case table and column names (kickoff §5.1); UUID primary keys from `gen_random_uuid()`; all timestamps `timestamptz` in UTC, shown in Asia/Manila (company-standards §4); `created_at` / `updated_at` maintained by a shared `set_updated_at()` trigger |
 
@@ -166,6 +166,7 @@ Immutability: ERD D11. **Never stored:** passwords (temporary or own), tokens, r
 | `campaign.closed` | user | An approved campaign was closed with its post-campaign review | `close_campaign` | status from/to. Actual spend is not written |
 | `campaign.expense_added` / `campaign.expense_paid` / `campaign.expense_voided` | user | A cost was recorded, a committed cost marked as paid, or a cost voided with a reason (migration 28) | `add_campaign_expense` / `mark_campaign_expense_paid` / `void_campaign_expense` | category name and kind (committed or actual); the reason when voided. **Never the amount or the description** |
 | `campaign.results_saved` / `campaign.results_removed` | user | One channel's figures for one month were saved (added or changed), or removed by emptying every figure (migration 29) | `save_campaign_results` | channel name, month (YYYY-MM) and each figure that changed, from/to (counts, not money) |
+| `campaign.link_created` / `campaign.link_retired` / `campaign.link_restored` | user | A tracking link was created, retired or restored (migration 34) | `create_campaign_link` / `set_campaign_link_retired` | the label and channel; the medium when created; `metadata.link_id` |
 | `campaign.cancelled` | user | A campaign was cancelled with a reason | `cancel_campaign` | status from/to and the reason |
 
 Password events written by the trigger cannot be skipped. A user who changes their password directly through the Auth API, outside our pages, is still recorded and still has the flag cleared. Failed sign-ins are not copied into `audit_logs`; Supabase Auth keeps its own logs (OD-14).
@@ -272,7 +273,7 @@ Still draft, added when their module needs them:
 | `campaign_targets` | Expected results for a campaign (Q4) | campaign, metric, target value |
 | `campaign_channels` | Channels a campaign runs on | campaign, channel (+ typed) |
 | `channel_results` | Reach and engagement per channel and period. **Built** as `campaign_channel_results` (migration 29, §13.8) | campaign channel, period, reach, impressions, clicks, engagements |
-| `tracking_links` | Tagged links that attribute visits and forms to a campaign | campaign, channel, UTM values, destination URL |
+| `tracking_links` | Tagged links that attribute visits and forms to a campaign. **Built** as `campaign_links` (migration 34, §13.9) | campaign, channel, UTM values, destination URL |
 
 ### 10.4 Online forms
 
@@ -470,7 +471,7 @@ Roles & Permissions became editable on 2026-12-21 (OD-2, ERD D20). No new tables
 
 ---
 
-## 13. Campaigns (built, migrations 23, 24, 26, 28 and 29)
+## 13. Campaigns (built, migrations 23, 24, 26, 28, 29 and 34)
 
 The first slice of M2 (tracker M2-1 to M2-3), built on 2026-12-22 from the Marketing requirements of 2026-12-21 and the product owner's decisions (OD-48; OD-33, OD-34 and OD-35 interim). **Clients have no direct access to the three tables:** RLS is on with no policies and no grants, and every read and write goes through the functions in §13.5, which check the caller's permissions and leave out budgets they may not see. Campaigns are never deleted: they end as closed or cancelled.
 
@@ -645,6 +646,44 @@ At least one of the five figures is required (not every platform gives all of th
 | `private.campaign_results(p_campaign, p_see_budget)` | The `results` part of `get_campaign`. Not granted to clients |
 | `private.campaign_can_record_results`, `private.campaign_rate`, `private.campaign_count_text` | Not granted to clients. Who may enter results; a percentage to 2 decimals; a count for the change history |
 
+### 13.9 `campaign_links` (migration 34)
+
+A campaign's **tracking links**: the destination address with UTM tags, one link for each ad, post or email (proposal M2; tracker M2-8). Form Studio and Leads read the tags later, so an inquiry from the link is tied to the campaign and channel (proposal M3). RLS on, no policies, no grants: read and written only through the functions below (ERD D28).
+
+| Column | Type | Null | Default | Rules |
+|---|---|---|---|---|
+| `id` | uuid | NN | `gen_random_uuid()` | **PK** |
+| `campaign_id` | uuid | NN | (none) | **FK →** `campaigns.id` `ON DELETE RESTRICT` |
+| `label` | text | NN | (none) | 1 to 100 characters, trimmed. Which ad, post or email |
+| `channel_list` / `channel_id` | text / uuid | NN | `'channels'` | **FK →** `list_items (list_key, id)`. Creating requires one of the campaign's channels |
+| `medium_list` / `medium_id` | text / uuid | NN | `'link_mediums'` | **FK →** `list_items (list_key, id)`: an active item of Link mediums |
+| `destination` | text | NN | (none) | The page the link opens: `https://`, a host name, no spaces, up to 2,000 characters |
+| `utm_source` | text | NN | (none) | The channel's code, or its name, as a tag (lower case, dashes) |
+| `utm_medium` | text | NN | (none) | The medium's code, or its name, as a tag |
+| `utm_campaign` | text | NN | (none) | The campaign code in lower case (`cmp-2026-001`); a rename does not change it |
+| `utm_content` | text | NN | (none) | The label as a tag. **UK** with `campaign_id`, `utm_source` and `utm_medium` (retired links included) |
+| `utm_term` | text | null | (none) | Optional keyword (Google Ads), up to 100 characters; percent-encoded in the address |
+| `url` | text | NN | (none) | The finished address: the destination's own parameters kept (old `utm_` ones dropped), the tags, then its `#` part |
+| `status` | text | NN | `'active'` | `active` or `retired`. Never deleted: leads will point to links |
+| `created_at` / `created_by` | timestamptz / uuid | NN | `now()` | Who created it |
+| `retired_at` / `retired_by` | timestamptz / uuid | null | (none) | Set together while retired |
+
+**Rules (product owner, 2026-12-29, OD-58):**
+- **Tags are made by the database** and kept as made: renaming a channel or medium later does not change a link already in use.
+- **Who sees links:** anyone who can see the campaign. **Who creates, retires and restores them:** the same people as channel results (`campaigns.update`, or `campaigns.create` on a campaign one owns or created). No new permissions; Management and the Administrator have none.
+- **When:** draft, pending approval and approved, so links are ready on launch day. A closed or cancelled campaign's links don't change.
+- Links don't change the campaign's `updated_at`.
+- **Not built yet:** short links that count clicks, QR codes and allowed destination domains (they need a public redirect page, a company short domain and a privacy check).
+
+| Function | Purpose |
+|---|---|
+| `create_campaign_link(p_campaign_id, p_fields, p_request_id)` | `label`, `channel_id`, `medium_id`, `destination`, `term` (optional). Returns the id. `23505` when the campaign already has a link with the same source, medium and label tag (a retired one: restore it). Writes `campaign.link_created` |
+| `set_campaign_link_retired(p_link_id, p_retired, p_request_id)` | Retires or restores a link; false when it already was. Writes `campaign.link_retired` or `campaign.link_restored` |
+| `get_campaign` | Since migration 34 also returns `links` (retired ones included) and `can.manage_links` |
+| `private.utm_slug`, `private.url_encode`, `private.campaign_link_url`, `private.campaign_link_for_change` | Not granted to clients. A tag value; percent-encoding; the finished address; a link and its campaign, locked, with the access and status checks |
+
+**Link mediums** (new list, kept by the Marketing Director, §16): Social (unpaid posts) `social`, Paid social `paid_social`, Paid search `cpc`, Email `email`, Display ads `display`, Referral `referral`, QR code `qr`. The code is the tag.
+
 ---
 
 ## 14. Change History speed safeguards (built, migration 25)
@@ -682,7 +721,7 @@ Migrations 30 and 31 let people type new list values on campaign forms, as sugge
 | Who | Permission | Lists |
 |---|---|---|
 | Administrator | `lists.update` | Every list. Currencies and Expense categories are kept by the Administrator only, because they feed budgets and spend (product owner, 2026-12-29) |
-| Marketing Director | `lists.update_marketing` (new, migration 32) | Brands, Campaign types, Channels, Industries, Reasons (since migration 33) and Regions: add, rename, retire and restore. Settings & Lists opens on the Lists tab only, with these six lists (`list_lists` and RLS) |
+| Marketing Director | `lists.update_marketing` (new, migration 32) | Brands, Campaign types, Channels, Industries, Link mediums (since migration 34), Reasons (since migration 33) and Regions: add, rename, retire and restore. Settings & Lists opens on the Lists tab only, with these seven lists (`list_lists` and RLS) |
 | Everyone else, the Manager included | none | Read the active values through `list_campaign_options` |
 
 **Nothing is deleted on screen:** values and roles are retired, so what was used stays readable on old campaigns and in user histories.

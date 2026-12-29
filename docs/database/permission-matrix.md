@@ -15,6 +15,7 @@
 | v9 change (2026-12-28) | No new permissions. Values typed on a campaign form by people without `lists.review` are **suggestions** until approved (migration 31), in line with Marketing's rule that Specialists, Associates and Interns cannot access settings |
 | v10 change (2026-12-28) | **`lists.review` removed; `lists.update_marketing` added** for the Marketing Director (migration 32, OD-57): add, rename, retire and restore values in Brands, Campaign types, Channels, Industries and Regions. Nobody types new values on forms; the Manager has no list access |
 | v11 change (2026-12-29) | No new permissions or grants. **Reasons joins the marketing lists** (migration 33, product owner): the Marketing Director keeps Brands, Campaign types, Channels, Industries, Reasons and Regions; Currencies and Expense categories stay with the Administrator (they feed budgets and spend). Both list permissions now say which lists they cover |
+| v12 change (2026-12-29) | No new permissions. **Tracking links** (migration 34) follow channel results: anyone who can see a campaign sees its links; `campaigns.update`, or `campaigns.create` on a campaign one owns or created, creates, retires and restores them (draft to approved). **Link mediums** joins the marketing lists (`lists.update_marketing`) |
 
 ## 1. Permissions and what each one allows
 
@@ -30,7 +31,7 @@
 | `audit_logs.view` | See the change history for users and access | Administration › Change History; history tab on User detail |
 | `settings.view` | See the settings, their history, and the editable lists. Also shows the Settings & Lists menu item (OD-41) | Administration › Settings & Lists |
 | `settings.update` | Change a setting within its allowed range, and restore an earlier value | Settings & Lists › Settings |
-| `lists.update_marketing` | Add, rename, retire and restore values in Brands, Campaign types, Channels, Industries, Reasons and Regions (Reasons since migration 33). Also shows the Settings & Lists menu item (Lists tab only without `settings.view`) | Administration › Settings & Lists › Lists |
+| `lists.update_marketing` | Add, rename, retire and restore values in Brands, Campaign types, Channels, Industries, Link mediums, Reasons and Regions (Reasons since migration 33, Link mediums since 34). Also shows the Settings & Lists menu item (Lists tab only without `settings.view`) | Administration › Settings & Lists › Lists |
 | `lists.update` | Add, rename, retire and restore list items, in every list, including Currencies and Expense categories | Settings & Lists › Lists |
 | `campaigns.view` | See every campaign (opens the Campaigns menu) | Campaigns |
 | `campaigns.view_own` | See only the campaigns they own or created (also opens the Campaigns menu) | Campaigns |

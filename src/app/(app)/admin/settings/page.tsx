@@ -7,6 +7,7 @@ import {
   Factory,
   KeyRound,
   Layers,
+  Link2,
   ListChecks,
   MapPin,
   Megaphone,
@@ -257,6 +258,7 @@ const LIST_ICONS: Record<string, LucideIcon> = {
   campaign_types: Layers,
   currencies: Coins,
   regions: MapPin,
+  link_mediums: Link2,
 };
 
 /** The lists the Marketing Director can change (lists.update_marketing, migration 32). */
@@ -265,6 +267,7 @@ const MARKETING_LISTS = new Set([
   "campaign_types",
   "channels",
   "industries",
+  "link_mediums",
   "reasons",
   "regions",
 ]);

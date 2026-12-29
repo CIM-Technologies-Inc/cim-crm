@@ -5,6 +5,7 @@ import { CalendarDays, ChevronRight, Layers, Tag, Wallet, type LucideIcon } from
 
 import { CampaignActions } from "@/components/campaigns/campaign-actions";
 import { CampaignEditor } from "@/components/campaigns/campaign-editor";
+import { CampaignLinks } from "@/components/campaigns/campaign-links";
 import { CampaignPageStateProvider } from "@/components/campaigns/campaign-page-state";
 import { CampaignResults } from "@/components/campaigns/campaign-results";
 import { CampaignSpend } from "@/components/campaigns/campaign-spend";
@@ -101,7 +102,9 @@ async function CampaignContent({ params }: { params: Props["params"] }) {
 
   const campaign = result.campaign;
   const [options, owners] = await Promise.all([
-    campaign.can.edit || campaign.can.record_spend ? fetchCampaignOptions() : null,
+    campaign.can.edit || campaign.can.record_spend || campaign.can.manage_links
+      ? fetchCampaignOptions()
+      : null,
     campaign.can.edit && campaign.can.change_owner ? fetchCampaignOwners() : [],
   ]);
   const historyHref = user.permissions.includes("audit_logs.view")
@@ -168,6 +171,26 @@ async function CampaignContent({ params }: { params: Props["params"] }) {
                       key: "results",
                       label: "Results",
                       content: <CampaignResults campaign={campaign} results={campaign.results} />,
+                    },
+                  ]
+                : []),
+              ...(campaign.links
+                ? [
+                    {
+                      key: "links",
+                      label: `Links (${campaign.links.filter((l) => l.status === "active").length})`,
+                      content: (
+                        <CampaignLinks
+                          campaign={campaign}
+                          links={campaign.links}
+                          channels={campaign.channels.map((c) => ({
+                            id: c.id,
+                            name: c.name,
+                            code: options?.channels.find((o) => o.id === c.id)?.code ?? null,
+                          }))}
+                          mediums={options?.linkMediums ?? []}
+                        />
+                      ),
                     },
                   ]
                 : []),

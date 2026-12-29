@@ -1,7 +1,8 @@
 "use server";
 
-// Changes on the Campaigns screens (migrations 23, 28 and 29): create, save, submit, approve
-// or reject, close and cancel; costs: add, mark as paid, void; and channel results. Each action checks here that the user holds one of the permissions the
+// Changes on the Campaigns screens (migrations 23, 28, 29 and 34): create, save, submit, approve
+// or reject, close and cancel; costs: add, mark as paid, void; channel results; and tracking
+// links. Each action checks here that the user holds one of the permissions the
 // change can need, and the database function then checks the exact rule for this campaign
 // (owner or creator, status, budget access, approval). Every change writes a change-history
 // entry in the same transaction, without budget amounts. Logs carry the error code only.
@@ -524,4 +525,94 @@ export async function saveResults(
 
   refresh();
   return { done: empty ? "Entry removed." : "Results saved." };
+}
+
+// ---------------------------------------------------------------------------------------
+// Tracking links (migration 34). The database makes the tags and the address, and checks
+// who may change links (an editor, or the campaign's owner or creator), the status, the
+// channel, the medium and the destination again.
+// ---------------------------------------------------------------------------------------
+const LINK_FIELDS: [RegExp, string][] = [
+  [/label/i, "label"],
+  [/channel/i, "channel_id"],
+  [/medium/i, "medium_id"],
+  [/destination|https:\/\//i, "destination"],
+  [/term/i, "term"],
+];
+
+function linkError(fn: string, error: { code: string; message: string }): CampaignActionState {
+  if (error.code === "22023" || error.code === "23505") {
+    if (/closed or cancelled/i.test(error.message)) return { error: `${error.message}.` };
+    const field =
+      error.code === "23505" ? "label" : LINK_FIELDS.find(([re]) => re.test(error.message))?.[1];
+    return field
+      ? { fieldErrors: { [field]: `${error.message}.` } }
+      : { error: `${error.message}.` };
+  }
+  if (error.code === "P0002") {
+    return { error: "This link or campaign no longer exists, or you can no longer see it." };
+  }
+  return campaignError(fn, error);
+}
+
+/** Create a tracking link on a campaign. */
+export async function createLink(
+  campaignId: string,
+  _prev: CampaignActionState,
+  formData: FormData,
+): Promise<CampaignActionState> {
+  const refused = await allowed(RESULTS_ROLES);
+  if (refused) return refused;
+  if (!isId(campaignId)) return { error: GONE };
+
+  const fieldErrors: Record<string, string> = {};
+  const label = text(formData, "label").trim();
+  const channel = text(formData, "channel_id");
+  const medium = text(formData, "medium_id");
+  const destination = text(formData, "destination").trim();
+  const term = text(formData, "term").trim();
+  if (!label) fieldErrors.label = "Enter a label.";
+  else if (label.length > 100) fieldErrors.label = "Use 100 characters or fewer.";
+  if (!isId(channel)) fieldErrors.channel_id = "Choose a channel.";
+  if (!isId(medium)) fieldErrors.medium_id = "Choose a medium.";
+  if (!destination) fieldErrors.destination = "Enter the destination address.";
+  else if (destination.length > 2000) {
+    fieldErrors.destination = "The address can be up to 2,000 characters.";
+  } else if (!/^https:\/\//i.test(destination)) {
+    fieldErrors.destination = "Use an address that starts with https://.";
+  }
+  if (term.length > 100) fieldErrors.term = "Use 100 characters or fewer.";
+  if (Object.keys(fieldErrors).length > 0) return { fieldErrors };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("create_campaign_link", {
+    p_campaign_id: campaignId,
+    p_fields: { label, channel_id: channel, medium_id: medium, destination, term: term || null },
+    p_request_id: randomUUID(),
+  });
+  if (error) return linkError("create_campaign_link", error);
+
+  refresh();
+  return { done: "Link created. Copy it from the list." };
+}
+
+/** Retire a link (it stays listed, greyed out) or restore it. */
+export async function setLinkRetired(
+  linkId: string,
+  retired: boolean,
+): Promise<CampaignActionState> {
+  const refused = await allowed(RESULTS_ROLES);
+  if (refused) return refused;
+  if (!isId(linkId)) return { error: GONE };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_campaign_link_retired", {
+    p_link_id: linkId,
+    p_retired: retired,
+    p_request_id: randomUUID(),
+  });
+  if (error) return linkError("set_campaign_link_retired", error);
+
+  refresh();
+  return { done: retired ? "Link retired." : "Link restored." };
 }

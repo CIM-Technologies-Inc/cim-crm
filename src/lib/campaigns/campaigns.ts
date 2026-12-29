@@ -1,4 +1,4 @@
-// Campaigns (migrations 23, 24, 28 and 29): reads for the list, the campaign page and the form's
+// Campaigns (migrations 23, 24, 28, 29 and 34): reads for the list, the campaign page and the form's
 // choices. Every read goes through a database function that checks the caller's campaign
 // permissions and leaves out budgets they may not see; the pages check first as well.
 import "server-only";
@@ -168,6 +168,8 @@ export interface CampaignDetail {
   spend: CampaignSpend | null;
   /** Channel results by month, with totals and rates (migration 29); missing before it. */
   results?: CampaignResults;
+  /** Tracking links, retired ones included (migration 34); missing before it. */
+  links?: CampaignLink[];
   history: {
     from: CampaignStatus | null;
     to: CampaignStatus;
@@ -187,7 +189,25 @@ export interface CampaignDetail {
     record_spend: boolean;
     /** Enter channel results: approved, and an editor or the owner/creator (migration 29). */
     record_results?: boolean;
+    /** Create, retire and restore links: draft to approved, editor or owner/creator (migration 34). */
+    manage_links?: boolean;
   };
+}
+
+export interface CampaignLink {
+  id: string;
+  label: string;
+  channel: string;
+  medium: string;
+  destination: string;
+  term: string | null;
+  /** The finished address with the UTM tags, made by the database. */
+  url: string;
+  status: "active" | "retired";
+  created_by: string | null;
+  created_at: string;
+  retired_by: string | null;
+  retired_at: string | null;
 }
 
 export interface CampaignExpense {
@@ -282,6 +302,7 @@ export interface CampaignOptions {
   industries: Choice[];
   regions: Choice[];
   expenseCategories: Choice[];
+  linkMediums: Choice[];
 }
 
 const LIST_FIELD: Record<string, keyof CampaignOptions> = {
@@ -292,9 +313,10 @@ const LIST_FIELD: Record<string, keyof CampaignOptions> = {
   industries: "industries",
   regions: "regions",
   expense_categories: "expenseCategories",
+  link_mediums: "linkMediums",
 };
 
-/** Active items of the lists a campaign uses (list_campaign_options, migrations 24, 28). */
+/** Active items of the lists a campaign uses (list_campaign_options, migrations 24, 28, 34). */
 export async function fetchCampaignOptions(): Promise<CampaignOptions> {
   const options: CampaignOptions = {
     brands: [],
@@ -304,6 +326,7 @@ export async function fetchCampaignOptions(): Promise<CampaignOptions> {
     industries: [],
     regions: [],
     expenseCategories: [],
+    linkMediums: [],
   };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("list_campaign_options");

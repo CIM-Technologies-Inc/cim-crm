@@ -1,5 +1,5 @@
-// Checks migrations 32 and 33: the Marketing Director changes the marketing lists (Brands, Campaign
-// types, Channels, Industries, Reasons, Regions) and no other; the Manager and staff change none; values from
+// Checks migrations 32 to 34: the Marketing Director changes the marketing lists (Brands, Campaign
+// types, Channels, Industries, Link mediums, Reasons, Regions) and no other; the Manager and staff change none; values from
 // forms, suggestions and review are gone; and Change History still names a list value or role
 // that a data patch deleted, from its deleted entry.
 import { test } from "node:test";
@@ -87,10 +87,10 @@ test("Marketing lists for the Director", async (tt) => {
   // ------------------------------------------------------------- reading the lists
   r = await as(D, `select key from public.list_lists() order by key`);
   await ok(
-    "Director: list_lists gives the six marketing lists",
+    "Director: list_lists gives the seven marketing lists",
     Array.isArray(r) &&
       JSON.stringify(r.map((x) => x.key)) ===
-        '["brands","campaign_types","channels","industries","reasons","regions"]',
+        '["brands","campaign_types","channels","industries","link_mediums","reasons","regions"]',
     r,
   );
   r = await as(D, `select distinct list_key from public.list_items order by 1`);
@@ -98,7 +98,7 @@ test("Marketing lists for the Director", async (tt) => {
     "Director: reads the items of the marketing lists only (RLS)",
     Array.isArray(r) &&
       JSON.stringify(r.map((x) => x.list_key)) ===
-        '["brands","campaign_types","channels","industries","regions"]',
+        '["brands","campaign_types","channels","industries","link_mediums","regions"]',
     r,
   );
   r = await as(A, `select count(*)::int n from public.list_lists()`);
@@ -147,7 +147,7 @@ test("Marketing lists for the Director", async (tt) => {
   await ok(
     "The two permissions say which lists they cover",
     r[0]?.description.includes("every list, including Currencies and Expense categories") &&
-      r[1]?.description.includes("Industries, Reasons and Regions"),
+      r[1]?.description.includes("Industries, Link mediums, Reasons and Regions"),
     r,
   );
   r = await as(D, `select public.create_list_item('currencies', 'Euro', 'EUR')`);

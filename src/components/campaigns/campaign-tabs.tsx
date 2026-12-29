@@ -1,8 +1,8 @@
 "use client";
 
 // The tabs on the campaign page: the campaign itself, its spend (for people who can see the
-// budget, migration 28) and its status timeline. Keeps the page short: each is one click
-// away instead of under a long page.
+// budget, migration 28), its results, its tracking links (migration 34) and its status
+// timeline. Keeps the page short: each is one click away instead of under a long page.
 import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { TAB_LIST, tabClass } from "@/components/ui/tabs";

@@ -489,7 +489,7 @@ test("Campaigns", async (tt) => {
     "An Intern gets the active items of the campaign lists only",
     Array.isArray(r) &&
       r.map((x) => x.list_key).join(",") ===
-        "brands,campaign_types,channels,currencies,expense_categories,industries,regions" &&
+        "brands,campaign_types,channels,currencies,expense_categories,industries,link_mediums,regions" &&
       r.find((x) => x.list_key === "channels").n === 20 &&
       r.find((x) => x.list_key === "campaign_types").n === 12,
     r,
