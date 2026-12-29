@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Scope | §1–§9: the base-system tables in the `public` schema (full detail), plus the parts of `auth.users` and `auth.sessions` CIM CRM relies on. §10: **DRAFT** future entities, purpose and key fields only. §11: Settings & Lists (built). §12: Role editing (built). §13: Campaigns (built). §14: Change History speed safeguards (built). §15: User position (built). §16: List values from forms and review (built) |
-| Status | **v4 (2026-12-18). Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`). v4 adds §11 Settings & Lists (migration 19, built ahead of kickoff §4.2 by the product owner's decision, OD-45), the functions from migrations 14–19 (§8), the new change-history events (§7.1) and `auth.sessions` (§1). The v4 additions need the team's review. **v5 (2026-12-23)** adds §13 Campaigns (migrations 23, 24 and 26), the campaign change-history events (§7.1) and §14 the Change History speed safeguards (migration 25); they need the team's review. **v6 (2026-12-28)** adds the user's position (migration 27): the `profiles.position` column (§2), its functions (§8), events (§7.1) and §15; it needs the team's review. **v7 (2026-12-28)** adds spend against budget (migration 28): §13.7 `campaign_expenses`, the Expense categories list, the cost functions and events; it needs the team's review. **v8 (2026-12-28)** adds channel results (migration 29): §13.8 `campaign_channel_results`, `save_campaign_results`, the rates worked out by the database and the results events; it needs the team's review. **v9 (2026-12-28)** adds §16 list values typed in from forms and their review (migration 30), the `lists.review` permission and the new list events; it needs the team's review. **v10 (2026-12-28)**: values from forms become suggestions for everyone but list owners (migration 31, §16). **v11 (2026-12-28)**: values from forms, suggestions and review removed; the Marketing Director keeps the marketing lists; retired values deleted once by a data patch (migration 32, §16) |
+| Status | **v4 (2026-12-18). Built:** migrations 1–19 are applied to the test database and covered by automated tests (`supabase/tests/`). v4 adds §11 Settings & Lists (migration 19, built ahead of kickoff §4.2 by the product owner's decision, OD-45), the functions from migrations 14–19 (§8), the new change-history events (§7.1) and `auth.sessions` (§1). The v4 additions need the team's review. **v5 (2026-12-23)** adds §13 Campaigns (migrations 23, 24 and 26), the campaign change-history events (§7.1) and §14 the Change History speed safeguards (migration 25); they need the team's review. **v6 (2026-12-28)** adds the user's position (migration 27): the `profiles.position` column (§2), its functions (§8), events (§7.1) and §15; it needs the team's review. **v7 (2026-12-28)** adds spend against budget (migration 28): §13.7 `campaign_expenses`, the Expense categories list, the cost functions and events; it needs the team's review. **v8 (2026-12-28)** adds channel results (migration 29): §13.8 `campaign_channel_results`, `save_campaign_results`, the rates worked out by the database and the results events; it needs the team's review. **v9 (2026-12-28)** adds §16 list values typed in from forms and their review (migration 30), the `lists.review` permission and the new list events; it needs the team's review. **v10 (2026-12-28)**: values from forms become suggestions for everyone but list owners (migration 31, §16). **v11 (2026-12-28)**: values from forms, suggestions and review removed; the Marketing Director keeps the marketing lists; retired values deleted once by a data patch (migration 32, §16). **v12 (2026-12-29)**: Reasons joins the marketing lists (migration 33, §16) |
 | Database | Supabase PostgreSQL |
 | Conventions | snake_case table and column names (kickoff §5.1); UUID primary keys from `gen_random_uuid()`; all timestamps `timestamptz` in UTC, shown in Asia/Manila (company-standards §4); `created_at` / `updated_at` maintained by a shared `set_updated_at()` trigger |
 
@@ -671,7 +671,7 @@ The **role** says what someone can do in CIM CRM; the **position** is their job 
 - **Existing users:** no data change needed; each shows their role's name until a position is typed.
 - **Suggestions:** `list_position_suggestions()` offers positions already in use and the active role names, so titles stay consistent without a separate list to manage.
 
-## 16. The marketing lists (built, migration 32)
+## 16. The marketing lists (built, migrations 32 and 33)
 
 Migrations 30 and 31 let people type new list values on campaign forms, as suggestions reviewed by the Director and Manager, with a duplicate check and merging. **Migration 32 removed all of that** (product owner's decision 2026-12-28, OD-57): new values are not typed on forms. Staff ask the Marketing Director, who adds them on Settings & Lists, so duplicates are kept out at the source.
 
@@ -681,8 +681,8 @@ Migrations 30 and 31 let people type new list values on campaign forms, as sugge
 
 | Who | Permission | Lists |
 |---|---|---|
-| Administrator | `lists.update` | Every list |
-| Marketing Director | `lists.update_marketing` (new, migration 32) | Brands, Campaign types, Channels, Industries, Regions: add, rename, retire and restore. Settings & Lists opens on the Lists tab only, with these five lists (`list_lists` and RLS) |
+| Administrator | `lists.update` | Every list. Currencies and Expense categories are kept by the Administrator only, because they feed budgets and spend (product owner, 2026-12-29) |
+| Marketing Director | `lists.update_marketing` (new, migration 32) | Brands, Campaign types, Channels, Industries, Reasons (since migration 33) and Regions: add, rename, retire and restore. Settings & Lists opens on the Lists tab only, with these six lists (`list_lists` and RLS) |
 | Everyone else, the Manager included | none | Read the active values through `list_campaign_options` |
 
 **Nothing is deleted on screen:** values and roles are retired, so what was used stays readable on old campaigns and in user histories.
@@ -693,8 +693,8 @@ Migrations 30 and 31 let people type new list values on campaign forms, as sugge
 
 | Function | Purpose |
 |---|---|
-| `create_list_item`, `update_list_item`, `retire_list_item`, `restore_list_item` | Same signatures as migration 19; since migration 32 `lists.update`, or `lists.update_marketing` for the five marketing lists (`private.require_list_editor`) |
-| `list_lists()` | Every list with `settings.view`; the five marketing lists with `lists.update_marketing` |
+| `create_list_item`, `update_list_item`, `retire_list_item`, `restore_list_item` | Same signatures as migration 19; since migration 32 `lists.update`, or `lists.update_marketing` for the marketing lists (`private.require_list_editor`) |
+| `list_lists()` | Every list with `settings.view`; the marketing lists with `lists.update_marketing` |
 | `list_campaign_options()` | Dropped and created again: back to `list_key, id, name, code` |
 | `list_audit_logs(…)` | Same signature; names deleted list values and roles from their deleted entry |
-| `private.list_is_marketing`, `require_list_editor` | Not granted to clients |
+| `private.list_is_marketing`, `require_list_editor` | Not granted to clients. Migration 33 adds `reasons` to `list_is_marketing` and to the two marketing-list read policies |

@@ -260,7 +260,14 @@ const LIST_ICONS: Record<string, LucideIcon> = {
 };
 
 /** The lists the Marketing Director can change (lists.update_marketing, migration 32). */
-const MARKETING_LISTS = new Set(["brands", "campaign_types", "channels", "industries", "regions"]);
+const MARKETING_LISTS = new Set([
+  "brands",
+  "campaign_types",
+  "channels",
+  "industries",
+  "reasons",
+  "regions",
+]);
 
 async function ListsTab({
   listParam,
@@ -287,40 +294,66 @@ async function ListsTab({
   }
 
   const current = lists.find((l) => l.key === listParam) ?? lists[0];
+  // Grouped by who keeps them (migration 33): the marketing lists, then Currencies and Expense
+  // categories, A to Z inside each group. The Director sees only the first group.
+  const byName = (x: { name: string }, y: { name: string }) => x.name.localeCompare(y.name);
+  const groups = [
+    { id: "marketing", label: "Marketing", lists: lists.filter((l) => MARKETING_LISTS.has(l.key)) },
+    {
+      id: "finance",
+      label: "Finance and system",
+      lists: lists.filter((l) => !MARKETING_LISTS.has(l.key)),
+    },
+  ]
+    .map((g) => ({ ...g, lists: [...g.lists].sort(byName) }))
+    .filter((g) => g.lists.length > 0);
 
   return (
     <div className="grid gap-4 md:grid-cols-[14rem_minmax(0,1fr)] md:items-start">
-      <nav aria-label="Lists">
-        <ul className="flex gap-2 overflow-x-auto pb-1 md:flex-col md:gap-1 md:overflow-visible md:rounded-xl md:border md:border-line md:bg-card md:p-2 md:shadow-sm">
-          {lists.map((l) => {
-            const Icon = LIST_ICONS[l.key] ?? ListChecks;
-            const selected = l.key === current.key;
-            return (
-              <li key={l.key} className="shrink-0">
-                <Link
-                  href={`/admin/settings?${new URLSearchParams({ tab: "lists", list: l.key })}`}
-                  scroll={false}
-                  aria-current={selected ? "page" : undefined}
-                  className={`flex items-center gap-3 rounded-lg border px-3 py-2 text-sm no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:border-transparent ${
-                    selected
-                      ? "border-brand bg-brand-soft font-semibold text-brand-hover"
-                      : "border-line bg-card text-ink hover:bg-surface md:bg-transparent"
-                  }`}
-                >
-                  <Icon aria-hidden="true" className="size-4 shrink-0" />
-                  <span className="whitespace-nowrap md:flex-1">{l.name}</span>
-                  <span
-                    className={`text-[12px] tabular-nums ${selected ? "text-brand-hover" : "text-muted"}`}
-                  >
-                    <span className="sr-only">, </span>
-                    {l.activeCount}
-                    <span className="sr-only"> active</span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+      <nav
+        aria-label="Lists"
+        className="flex gap-2 overflow-x-auto pb-1 md:block md:space-y-3 md:overflow-visible md:rounded-xl md:border md:border-line md:bg-card md:p-2 md:shadow-sm"
+      >
+        {groups.map((g) => (
+          <div key={g.id} className="flex shrink-0 gap-2 md:block">
+            <p
+              id={`lists-group-${g.id}`}
+              className="hidden px-3 pt-1 pb-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase md:block"
+            >
+              {g.label}
+            </p>
+            <ul aria-labelledby={`lists-group-${g.id}`} className="flex gap-2 md:flex-col md:gap-1">
+              {g.lists.map((l) => {
+                const Icon = LIST_ICONS[l.key] ?? ListChecks;
+                const selected = l.key === current.key;
+                return (
+                  <li key={l.key} className="shrink-0">
+                    <Link
+                      href={`/admin/settings?${new URLSearchParams({ tab: "lists", list: l.key })}`}
+                      scroll={false}
+                      aria-current={selected ? "page" : undefined}
+                      className={`flex items-center gap-3 rounded-lg border px-3 py-2 text-sm no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:border-transparent ${
+                        selected
+                          ? "border-brand bg-brand-soft font-semibold text-brand-hover"
+                          : "border-line bg-card text-ink hover:bg-surface md:bg-transparent"
+                      }`}
+                    >
+                      <Icon aria-hidden="true" className="size-4 shrink-0" />
+                      <span className="whitespace-nowrap md:flex-1">{l.name}</span>
+                      <span
+                        className={`text-[12px] tabular-nums ${selected ? "text-brand-hover" : "text-muted"}`}
+                      >
+                        <span className="sr-only">, </span>
+                        {l.activeCount}
+                        <span className="sr-only"> active</span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
       </nav>
 
       <ListItemsPanel

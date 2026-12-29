@@ -1,5 +1,5 @@
-// Checks migration 32: the Marketing Director changes the marketing lists (Brands, Campaign types,
-// Channels, Industries, Regions) and no other; the Manager and staff change none; values from
+// Checks migrations 32 and 33: the Marketing Director changes the marketing lists (Brands, Campaign
+// types, Channels, Industries, Reasons, Regions) and no other; the Manager and staff change none; values from
 // forms, suggestions and review are gone; and Change History still names a list value or role
 // that a data patch deleted, from its deleted entry.
 import { test } from "node:test";
@@ -87,10 +87,10 @@ test("Marketing lists for the Director", async (tt) => {
   // ------------------------------------------------------------- reading the lists
   r = await as(D, `select key from public.list_lists() order by key`);
   await ok(
-    "Director: list_lists gives the five marketing lists",
+    "Director: list_lists gives the six marketing lists",
     Array.isArray(r) &&
       JSON.stringify(r.map((x) => x.key)) ===
-        '["brands","campaign_types","channels","industries","regions"]',
+        '["brands","campaign_types","channels","industries","reasons","regions"]',
     r,
   );
   r = await as(D, `select distinct list_key from public.list_items order by 1`);
@@ -131,6 +131,25 @@ test("Marketing lists for the Director", async (tt) => {
   await ok("Director retires it", one(r) === true, r);
   r = await as(D, `select public.restore_list_item('${THREADS}')`);
   await ok("Director restores it", one(r) === true, r);
+  r = await as(D, `select public.create_list_item('reasons', 'No budget') id`);
+  await ok("Director adds a reason (migration 33)", !isErr(r), r);
+  const NO_BUDGET = one(r);
+  r = await as(D, `select public.retire_list_item('${NO_BUDGET}')`);
+  await ok("Director retires a reason", one(r) === true, r);
+  r = await as(D, `select count(*)::int n from public.list_items where list_key = 'reasons'`);
+  await ok("Director reads the Reasons items (RLS)", Array.isArray(r) && r[0].n === 1, r);
+  r = await as(M, `select public.create_list_item('reasons', 'Went with a competitor')`);
+  await ok("Manager: not Reasons (42501)", errCode(r, "42501"), r);
+  r = await as(D, `select public.create_list_item('expense_categories', 'Snacks')`);
+  await ok("Director: not Expense categories (42501)", errCode(r, "42501"), r);
+  r = await q(`select key, description from public.permissions
+    where key in ('lists.update', 'lists.update_marketing') order by key`);
+  await ok(
+    "The two permissions say which lists they cover",
+    r[0]?.description.includes("every list, including Currencies and Expense categories") &&
+      r[1]?.description.includes("Industries, Reasons and Regions"),
+    r,
+  );
   r = await as(D, `select public.create_list_item('currencies', 'Euro', 'EUR')`);
   await ok("Director: not Currencies (42501)", errCode(r, "42501"), r);
   const PHP = (
